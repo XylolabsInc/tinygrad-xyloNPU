@@ -40,10 +40,12 @@ export CACHEDB="$scratch/cache/tinygrad.db" DEV=CPU PARALLEL=0
 unset DEVICE PYTHONPATH PYTEST_ADDOPTS
 mkdir -p "$XYLO_AB_DIR" "$XDG_CACHE_HOME"
 if ! command -v xylo-dx-chain >/dev/null; then
-  "$here/package/native/build.sh" "${DX_RUNTIME_ROOT:?set DX_RUNTIME_ROOT to the dx-open-runtime clone}" "$scratch/bin"
+  "$here/native/build.sh" "${DX_RUNTIME_ROOT:?set DX_RUNTIME_ROOT to the dx-open-runtime clone}" "$scratch/bin"
   export PATH="$scratch/bin:$PATH"
 fi
-cp -R "$here/package" "$scratch/package"
+# Install from a copy of the package files so the run never reads the checkout's venv or caches.
+mkdir "$scratch/package"
+cp -R "$here"/{pyproject.toml,README.md,LICENSE,NOTICE,MANIFEST.in,src,native,tests} "$scratch/package/"
 uv venv --python 3.14 "$scratch/venv"
 uv pip install --python "$scratch/venv/bin/python" "$scratch/package[test]"
 export VIRTUAL_ENV="$scratch/venv" PATH="$scratch/venv/bin:$PATH"
