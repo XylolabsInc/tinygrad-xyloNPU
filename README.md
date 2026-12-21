@@ -55,17 +55,21 @@ EOF
 # A rerun reads the cached graph: {'disk_hits': 1, 'linear': 1, 'sim': 1} True
 ```
 
-Full host-simulator suite, both backends, about 5 minutes:
+Full host-simulator suite, both backends:
 
 ```sh
-DEV=CPU python -m pytest -q -s tests | tail -1
+DEV=CPU python -m pytest -q -s tests | tail -1    # about 5 minutes
 # 48 passed in 302.08s (0:05:02)
+tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh venv in a scratch directory, about 12 minutes
+# PASS: verify-silicon.sh --sim-only
 ```
 
-Needs the device. Run the same suite against the Linux drivers from a root shell, so that `fuser` sees every client. Each backend checks its character device and calls `fuser` before dispatch:
+`tests/verify-silicon-sim.sh` prints `SKIP: ... is missing ...` and exits 0 when a tool or `DX_RUNTIME_ROOT` is missing.
+
+Needs the device. From a root shell with the same `PATH` and `DX_RUNTIME_ROOT`, `verify-silicon.sh` runs the suite on the simulators and then on `/dev/aries0` and `/dev/dxrt0`. It takes a lock and uses `fuser` to check that both devices are idle before and after the device run:
 
 ```sh
-DEV=CPU PARALLEL=0 ARIES_BACKEND_MODE=device DXM1_BACKEND_MODE=device python -m pytest -p no:cacheprovider -q -s --tb=short tests
+./verify-silicon.sh
 ```
 
 Common failures:
