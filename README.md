@@ -4,32 +4,94 @@
 
 Run static W8 projections in tinygrad 0.14.0 on Mobilint ARIES or DEEPX DX-M1. The default mode runs the compiled graphs in the host simulators. tinygrad's Clang kernels handle the rest of the model.
 
-## Install
+## Quickstart (for agents)
 
-Use a Python 3.14 environment with Clang on PATH. Install the wheel normally so the two device modules land alongside tinygrad's runtime modules.
+Last run on Linux x86_64 with Python 3.14.0, clang 23.1.7, Rust 1.100.1 and uv 0.9.8. The default `sim` mode runs every compiled graph in the host simulators, so no NPU is needed.
+
+```sh
+uname -sm                # Linux x86_64; device mode needs Linux
+uv --version             # uv 0.9.8 in the last run
+uv python find 3.14      # a CPython 3.14 path (requires-python >=3.14); uv venv downloads one if missing
+clang --version          # any clang; tinygrad 0.14.0 compiles its CPU kernels with it
+rustc --version          # rustc 1.100 or newer (dx-open-runtime sets rust-version 1.100)
+df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print ($4 >= 8388608) ? "disk-ok" : "need 8 GiB"}'   # disk-ok
+ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
+```
+
+There is no release tag yet, so install from `main`. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at fixed commits. Three of the four repos commit a `Cargo.lock` and build with `--locked`. aries-open-compiler ignores its lockfile, so Cargo resolves the `mxcc` dependencies when it builds.
 
 ```sh
 git clone https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
-uv venv --python 3.14 venv
-. venv/bin/activate
+uv venv --python 3.14 venv && . venv/bin/activate
 uv pip install '.[test]'
+
+tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
+for pin in aries-open-compiler@15c10f6 aries-open-runtime@4497e29 dx-open-compiler@fcf8c19 dx-open-runtime@d14a0da; do
+  repo=${pin%@*}
+  git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
+  git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
+done
+cargo build --target-dir "$tools/target" --manifest-path "$tools/aries-open-compiler/Cargo.toml" --bin mxcc
+cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/aries-open-runtime/Cargo.toml" --bin aries-rt
+cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-compiler/Cargo.toml" --bin dxcc --bin dxcc-sim
+cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-runtime/runtime/Cargo.toml" --bin dx_open_rt
+export PATH="$tools/target/debug:$PATH" DX_RUNTIME_ROOT="$tools/dx-open-runtime"
+bash native/build.sh "$DX_RUNTIME_ROOT" "$VIRTUAL_ENV/bin"
 ```
 
-Build these binaries from the four public repositories and put them on PATH. Run each command in its own clone.
-
-| Repository | Commit | Build |
-| --- | --- | --- |
-| [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler) | `15c10f6` | `cargo build --bin mxcc` |
-| [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime) | `4497e29` | `cargo build --bin aries-rt` |
-| [dx-open-compiler](https://github.com/XylolabsInc/dx-open-compiler) | `fcf8c19` | `cargo build --bin dxcc --bin dxcc-sim` |
-| [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) | `d14a0da` | `cargo build --manifest-path runtime/Cargo.toml --bin dx_open_rt` |
-
-The chain test also needs the Rust adapter. From this directory, set `DX_RUNTIME_ROOT` to the dx-open-runtime clone and run the following commands. The build uses the dependencies that Cargo fetched for the runtime.
+Smoke test, a 3x7 by 7x11 matmul on the ARIES host simulator:
 
 ```sh
-bash native/build.sh "$DX_RUNTIME_ROOT" "$VIRTUAL_ENV/bin"
-DEV=CPU python -m pytest -q -s tests
+XYLO_CACHE_DIR="$tools/graphs" python - <<'EOF'
+import numpy as np
+from tinygrad import Tensor
+from tinygrad_xylo_npu import stats, use
+
+with use("ARIES"):
+    y = (Tensor(np.arange(21, dtype="f").reshape(3, 7)) @ Tensor(np.eye(7, 11, dtype="f"))).numpy()
+    print(stats(), np.abs(y[:, :7] - np.arange(21).reshape(3, 7)).max() < 0.01)
+EOF
+# {'compiles': 1, 'linear': 1, 'sim': 1} True
+# A rerun reads the cached graph: {'disk_hits': 1, 'linear': 1, 'sim': 1} True
 ```
+
+Full host-simulator suite, both backends, about 5 minutes:
+
+```sh
+DEV=CPU python -m pytest -q -s tests | tail -1
+# 48 passed in 302.08s (0:05:02)
+```
+
+Needs the device. Run the same suite against the Linux drivers from a root shell, so that `fuser` sees every client. Each backend checks its character device and calls `fuser` before dispatch:
+
+```sh
+DEV=CPU PARALLEL=0 ARIES_BACKEND_MODE=device DXM1_BACKEND_MODE=device python -m pytest -p no:cacheprovider -q -s --tb=short tests
+```
+
+Common failures:
+
+- `FileNotFoundError: [Errno 2] No such file or directory: 'clang'` → install clang and put it on `PATH`; tinygrad compiles every CPU kernel with it.
+- `FileNotFoundError: mxcc is required on PATH` (or `aries-rt`, `dxcc`, `dxcc-sim`, `dx_open_rt`, `xylo-dx-chain`) → `export PATH="$tools/target/debug:$PATH"`, and run `native/build.sh` for `xylo-dx-chain`.
+- `FileNotFoundError: missing NPU character device /dev/aries0` (or `/dev/dxrt0`) → unset `ARIES_BACKEND_MODE` and `DXM1_BACKEND_MODE` to use the simulators.
+- `RuntimeError: cannot confirm /dev/aries0 is idle` → another process holds the device; `fuser -v /dev/aries0` names it.
+- `RuntimeError: corrupt cached artifact` → delete the named hash directory under `XYLO_CACHE_DIR`.
+- `error: cannot create the lock file ... because --locked was passed to prevent this` → that repo commits no `Cargo.lock`; build it without `--locked`, as for `mxcc` above.
+
+Outputs:
+
+- `venv/` in the clone: tinygrad 0.14.0 and this package. `ops_aries.py` and `ops_dxm1.py` land in `venv/lib/python3.14/site-packages/tinygrad/runtime/`, and `xylo-run` and `xylo-dx-chain` in `venv/bin/`.
+- `$tools/target/debug/`: `mxcc`, `aries-rt`, `dxcc`, `dxcc-sim` and `dx_open_rt`. The debug build tree takes about 5 GB. Crate downloads go to `$CARGO_HOME` (default `~/.cargo`).
+- Compiled NPU graphs, which contain the quantized weights: `XYLO_CACHE_DIR`, default `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`, one directory per content hash. The tests use a pytest temporary directory instead.
+- tinygrad's kernel cache: `CACHEDB`, default `$XDG_CACHE_HOME/tinygrad/cache.db`, or `~/.cache/tinygrad/cache.db` on Linux.
+
+### Slow start (for humans)
+
+This package adds `ARIES` and `DXM1` devices to stock tinygrad 0.14.0. Each static W8 projection (a matmul, Linear or Conv2d, with optional bias and ReLU) compiles to one NPU graph, and tinygrad's Clang kernels run everything else on the CPU. Without hardware, the graphs run in the host simulators.
+
+1. `uv pip install '.[test]'` installs tinygrad 0.14.0 and puts the two device modules next to tinygrad's own runtime modules, which is how `DEV=ARIES` finds them.
+2. The four `cargo build` commands build the tools the backends call as subprocesses: `mxcc` from [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler), `aries-rt` from [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime), `dxcc` and `dxcc-sim` from [dx-open-compiler](https://github.com/XylolabsInc/dx-open-compiler), and `dx_open_rt` from [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime).
+3. `native/build.sh` links `xylo-dx-chain` against the dx-open-runtime build. [Freeze a DX-M1 chain](#freeze-a-dx-m1-chain) uses it.
+4. Continue with [Run a model](#run-a-model).
 
 ## Run a model
 
