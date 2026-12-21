@@ -18,7 +18,7 @@ df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print ($4 >= 8388608) ? "disk-ok" : "need
 ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
 ```
 
-There is no release tag yet, so install from `main`. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at fixed commits. Three of the four repos commit a `Cargo.lock` and build with `--locked`. aries-open-compiler ignores its lockfile, so Cargo resolves the `mxcc` dependencies when it builds.
+There is no release tag yet, so install from `main`. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at fixed commits with each repo's `Cargo.lock` (`--locked`).
 
 ```sh
 git clone https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
@@ -26,12 +26,12 @@ uv venv --python 3.14 venv && . venv/bin/activate
 uv pip install '.[test]'
 
 tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
-for pin in aries-open-compiler@15c10f6 aries-open-runtime@4497e29 dx-open-compiler@fcf8c19 dx-open-runtime@d14a0da; do
+for pin in aries-open-compiler@f33ae3e aries-open-runtime@4497e29 dx-open-compiler@fcf8c19 dx-open-runtime@d14a0da; do
   repo=${pin%@*}
   git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
   git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
 done
-cargo build --target-dir "$tools/target" --manifest-path "$tools/aries-open-compiler/Cargo.toml" --bin mxcc
+cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/aries-open-compiler/Cargo.toml" --bin mxcc
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/aries-open-runtime/Cargo.toml" --bin aries-rt
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-compiler/Cargo.toml" --bin dxcc --bin dxcc-sim
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-runtime/runtime/Cargo.toml" --bin dx_open_rt
@@ -58,8 +58,8 @@ EOF
 Full host-simulator suite, both backends:
 
 ```sh
-DEV=CPU python -m pytest -q -s tests | tail -1    # about 5 minutes
-# 48 passed in 302.08s (0:05:02)
+DEV=CPU python -m pytest -q -s tests | tail -1    # 3 to 5 minutes
+# 48 passed in 196.16s (0:03:16)
 tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh venv in a scratch directory, about 12 minutes
 # PASS: verify-silicon.sh --sim-only
 ```
@@ -79,7 +79,7 @@ Common failures:
 - `FileNotFoundError: missing NPU character device /dev/aries0` (or `/dev/dxrt0`) → unset `ARIES_BACKEND_MODE` and `DXM1_BACKEND_MODE` to use the simulators.
 - `RuntimeError: cannot confirm /dev/aries0 is idle` → another process holds the device; `fuser -v /dev/aries0` names it.
 - `RuntimeError: corrupt cached artifact` → delete the named hash directory under `XYLO_CACHE_DIR`.
-- `error: cannot create the lock file ... because --locked was passed to prevent this` → that repo commits no `Cargo.lock`; build it without `--locked`, as for `mxcc` above.
+- `error: cannot create the lock file ... because --locked was passed to prevent this` → the clone is at a commit without a `Cargo.lock`; rerun the `git checkout` line for the pinned commit.
 
 Outputs:
 
