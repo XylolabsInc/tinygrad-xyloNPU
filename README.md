@@ -18,15 +18,15 @@ df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print ($4 >= 8388608) ? "disk-ok" : "need
 ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
 ```
 
-There is no release tag yet, so install from `main`. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at fixed commits with each repo's `Cargo.lock` (`--locked`).
+Install from the `v0.1.0` tag. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at release tags with each repo's `Cargo.lock` (`--locked`).
 
 ```sh
-git clone https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
+git clone --branch v0.1.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
 uv venv --python 3.14 venv && . venv/bin/activate
 uv pip install '.[test]'
 
 tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
-for pin in aries-open-compiler@f33ae3e aries-open-runtime@4497e29 dx-open-compiler@fcf8c19 dx-open-runtime@d14a0da; do
+for pin in aries-open-compiler@v0.1.2 aries-open-runtime@v0.1.2 dx-open-compiler@v0.1.1 dx-open-runtime@v0.1.2; do
   repo=${pin%@*}
   git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
   git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
@@ -79,7 +79,7 @@ Common failures:
 - `FileNotFoundError: missing NPU character device /dev/aries0` (or `/dev/dxrt0`) → unset `ARIES_BACKEND_MODE` and `DXM1_BACKEND_MODE` to use the simulators.
 - `RuntimeError: cannot confirm /dev/aries0 is idle` → another process holds the device; `fuser -v /dev/aries0` names it.
 - `RuntimeError: corrupt cached artifact` → delete the named hash directory under `XYLO_CACHE_DIR`.
-- `error: cannot create the lock file ... because --locked was passed to prevent this` → the clone is at a commit without a `Cargo.lock`; rerun the `git checkout` line for the pinned commit.
+- `error: cannot create the lock file ... because --locked was passed to prevent this` → the clone is at a commit without a `Cargo.lock`; rerun the `git checkout` line for the pinned tag.
 
 Outputs:
 
