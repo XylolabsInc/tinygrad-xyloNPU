@@ -12,7 +12,7 @@ Start Claude Code, Codex, Antigravity or another coding agent in an empty folder
 Set up https://github.com/XylolabsInc/tinygrad-xyloNPU for me.
 1. Read its README.md and AGENTS.md on GitHub first; the quickstart clones the repository itself.
 2. Run the prerequisite checks and tell me what is missing before you install anything.
-3. Follow "Quickstart (for agents)" in the README with the release it names. Note: building the four NPU tools takes a while and about 5 GB.
+3. Follow "Quickstart (for agents)" in the README with the release it names. Note: building the NPU tools takes a while and about 5 GB.
 4. Run the smoke test. It should end with:
    {'compiles': 1, 'linear': 1, 'sim': 1} True
 5. Show me the real output, say whether it matches, and list what you installed and where.

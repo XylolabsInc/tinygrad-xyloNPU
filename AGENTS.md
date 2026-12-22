@@ -12,7 +12,7 @@ Guide for automated agents working in `tinygrad-xyloNPU`. To install and try it,
 
 ## Standard commands
 
-In the quickstart's environment, with the four NPU tools on `PATH` and `DX_RUNTIME_ROOT` set:
+In the quickstart's environment, with the NPU tools on `PATH` and `DX_RUNTIME_ROOT` set:
 
 ```sh
 DEV=CPU python -m pytest -q -s tests
