@@ -4,6 +4,28 @@
 
 Run static W8 projections in tinygrad 0.14.0 on Mobilint ARIES or DEEPX DX-M1. The default mode runs the compiled graphs in the host simulators. tinygrad's Clang kernels handle the rest of the model.
 
+## How to start with agents
+
+Start Claude Code, Codex, Antigravity or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/tinygrad-xyloNPU for me.
+1. Read its README.md and AGENTS.md on GitHub first; the quickstart clones the repository itself.
+2. Run the prerequisite checks and tell me what is missing before you install anything.
+3. Follow "Quickstart (for agents)" in the README with the release it names. Note: building the four NPU tools takes a while and about 5 GB.
+4. Run the smoke test. It should end with:
+   {'compiles': 1, 'linear': 1, 'sim': 1} True
+5. Show me the real output, say whether it matches, and list what you installed and where.
+Ask me before you use sudo, install or load a driver, or open a card.
+```
+
+Then ask for what you need, for example:
+
+- "Run my tinygrad script with DEVICE=ARIES and show me how many layers went to the NPU simulator."
+- "Freeze a stack of Linear layers into one DX-M1 chain and compare it with the CPU result."
+
+The default mode uses the host simulators. Device mode needs an idle MLA100 or DX-M1 and a root shell for the full check, and the agent asks first. While cloning a release, git may warn that the tag "is not a commit"; that is harmless. [AGENTS.md](AGENTS.md) has the rules for working on the code.
+
 ## Quickstart (for agents)
 
 Last run on Linux x86_64 with Python 3.14.0, clang 23.1.7, Rust 1.100.1 and uv 0.9.8. The default `sim` mode runs every compiled graph in the host simulators, so no NPU is needed.
