@@ -6,7 +6,7 @@ Run static W8 projections in tinygrad 0.14.0 on Mobilint ARIES or DEEPX DX-M1. T
 
 ## How to start with agents
 
-Start Claude Code, Codex, Gemini CLI or another coding agent in an empty folder and paste this:
+Start Claude Code, Codex, Antigravity or another coding agent in an empty folder and paste this:
 
 ```text
 Set up https://github.com/XylolabsInc/tinygrad-xyloNPU for me.
