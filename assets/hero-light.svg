@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="tinygrad-xyloNPU: tinygrad layers on Mobilint ARIES and DEEPX DX-M1">
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="12" fill="#f6f8fa" stroke="#d1d9e0"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+    <text x="60" y="126" font-size="72" font-weight="700" letter-spacing="-1.5" fill="#1f2328">tinygrad-</text>
+    <text x="60" y="206" font-size="84" font-weight="700" letter-spacing="-2" fill="#1f2328">xylo<tspan fill="#0969da">NPU</tspan></text>
+    <text x="63" y="258" font-size="30" fill="#59636e">tinygrad layers on two NPUs</text>
+    <rect x="520" y="110" width="204" height="100" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+    <text x="622" y="154" font-size="28" font-weight="700" text-anchor="middle" fill="#1f2328">tinygrad</text>
+    <text x="622" y="188" font-size="24" text-anchor="middle" fill="#59636e">0.14.0</text>
+    <path d="M725 160H770M770 65V255M770 65H818M770 160H818M770 255H818" fill="none" stroke="#0969da" stroke-width="4" stroke-linecap="square"/>
+    <path d="M834 65l-14 -8v16zM834 160l-14 -8v16zM834 255l-14 -8v16z" fill="#0969da"/>
+    <rect x="836" y="30" width="384" height="70" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+    <text x="856" y="61" font-size="27" font-weight="700" fill="#1f2328">Mobilint ARIES</text>
+    <text x="856" y="87" font-size="21" fill="#59636e">Linear, matmul, Conv2d</text>
+    <rect x="836" y="125" width="384" height="70" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+    <text x="856" y="156" font-size="27" font-weight="700" fill="#1f2328">DEEPX DX-M1</text>
+    <text x="856" y="182" font-size="21" fill="#59636e">Linear, matmul, Conv2d</text>
+    <rect x="836" y="220" width="384" height="70" fill="#ffffff" stroke="#1f2328" stroke-width="2"/>
+    <text x="856" y="251" font-size="27" font-weight="700" fill="#1f2328">Host CPU</text>
+    <text x="856" y="277" font-size="21" fill="#59636e">everything else, with Clang</text>
+  </g>
+</svg>

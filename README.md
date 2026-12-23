@@ -1,25 +1,101 @@
 <!-- Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. -->
 
-# tinygrad-xyloNPU
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+    <img src="assets/hero-light.svg" alt="tinygrad-xyloNPU: tinygrad layers on Mobilint ARIES and DEEPX DX-M1" width="100%">
+  </picture>
+</p>
 
-Run static W8 projections in tinygrad 0.14.0 on Mobilint ARIES or DEEPX DX-M1. The default mode runs the compiled graphs in the host simulators. tinygrad's Clang kernels handle the rest of the model.
+<h1 align="center">tinygrad-xyloNPU</h1>
 
-## Quickstart
+<p align="center">
+  <a href="https://github.com/XylolabsInc/tinygrad-xyloNPU/releases"><img src="https://img.shields.io/github/v/release/XylolabsInc/tinygrad-xyloNPU?color=0969da" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="Apache-2.0 license"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.14%2B-555555" alt="Python 3.14 or newer"></a>
+  <a href="https://github.com/tinygrad/tinygrad/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/tinygrad-0.14.0-555555" alt="tinygrad 0.14.0"></a>
+  <br>
+  <a href="https://github.com/XylolabsInc/aries-open-suite"><img src="https://img.shields.io/badge/Mobilint%20ARIES-0969da" alt="Mobilint ARIES"></a>
+  <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
+</p>
 
-This package adds `ARIES` and `DXM1` devices to stock tinygrad 0.14.0. Each static W8 projection (a matmul, Linear or Conv2d, with optional bias and ReLU) compiles to one NPU graph, and tinygrad's Clang kernels run everything else on the CPU. Without hardware, the graphs run in the host simulators.
+This package adds two devices to stock tinygrad 0.14.0: `ARIES` for Mobilint ARIES and `DXM1` for DEEPX DX-M1. A matmul, Linear or small Conv2d (1x1 or 3x3 kernel, stride 1, one image) is quantized to 8 bits and becomes one NPU graph, together with its bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
+
+## Quickstart for humans
+
+These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and two ARIES tools (`mxcc` and `aries-rt`, in `~/.local/bin`):
 
 ```sh
+sudo apt install -y clang curl git
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+
 git clone --branch v0.1.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
 uv venv --python 3.14 venv && . venv/bin/activate
+uv pip install .
 ```
 
-1. `uv pip install '.[test]'` installs tinygrad 0.14.0 and puts the two device modules next to tinygrad's own runtime modules, which is how `DEV=ARIES` finds them.
-2. The four `cargo build` commands in [docs/agent-quickstart.md](docs/agent-quickstart.md#steps) build the tools the backends call as subprocesses: `mxcc` from [aries-open-compiler](https://github.com/XylolabsInc/aries-open-compiler), `aries-rt` from [aries-open-runtime](https://github.com/XylolabsInc/aries-open-runtime), `dxcc` and `dxcc-sim` from [dx-open-compiler](https://github.com/XylolabsInc/dx-open-compiler), and `dx_open_rt` from [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime).
-3. `native/build.sh` links `xylo-dx-chain` against the dx-open-runtime build. [Freeze a DX-M1 chain](#freeze-a-dx-m1-chain) uses it.
-4. Continue with [Run a model](#run-a-model).
+Save this as `model.py`:
 
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has a prompt for coding agents, the host checks and the common failures.
+```python
+import numpy as np
+from tinygrad import Tensor
+from tinygrad_xylo_npu import stats
+
+x = Tensor(np.arange(6, dtype="f").reshape(2, 3))
+w = Tensor(np.eye(3, 4, dtype="f"))
+print((x @ w).numpy().round(2))
+print(stats())
+```
+
+Run it on the ARIES simulator:
+
+```sh
+DEVICE=ARIES xylo-run model.py
+```
+
+```text
+[[0. 1. 2. 0.]
+ [3. 4. 5. 0.]]
+{'compiles': 1, 'linear': 1, 'sim': 1}
+```
+
+The last line says that one linear layer was compiled and ran in the simulator. A `fallback` entry there counts the kernels that ran on the CPU instead. On the second run `compiles` becomes `disk_hits`, because the graph is cached.
+
+For the DX-M1, install its tools too. `dxcc` and `dx_open_rt` come as binaries; the simulator is built from source with [Rust](https://rustup.rs) 1.100 or newer:
+
+```sh
+sudo apt install -y build-essential
+curl -sSf https://sh.rustup.rs | sh -s -- -y
+. "$HOME/.cargo/env"
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.3.1 --root ~/.local dxcc-sim
+DEVICE=DXM1 xylo-run model.py
+```
+
+```text
+[[-0.03  0.97  1.98  0.  ]
+ [ 2.98  3.98  4.99  0.  ]]
+{'compiles': 1, 'linear': 1, 'sim': 1}
+```
+
+To run on a real MLA100 or DX-M1 you need Linux, the card's driver and `fuser` (package `psmisc`); [Run a model](#run-a-model) has the settings.
+
+## Quickstart for agents
+
+Start Claude Code, Codex or another coding agent in an empty folder and paste this:
+
+```text
+Set up https://github.com/XylolabsInc/tinygrad-xyloNPU for me.
+Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
+docs/agent-quickstart.md. Show me the real output of the smoke test. It should be:
+{'compiles': 1, 'linear': 1, 'sim': 1} True
+Ask me before you use sudo, install a driver or open a card.
+```
+
+[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions, the full test suite and fixes for common errors.
 
 ## Run a model
 
@@ -44,11 +120,11 @@ with use("ARIES"):
 
 Stock tinygrad reads `DEV`. The launcher and `use()` select `DEV` and set `NOOPT=1` and `BEAM=0` to preserve index expressions. Direct execution also works with `DEV=DXM1 NOOPT=1 BEAM=0 python model.py`. Unrolled or vectorized kernels may take the CPU path. Realize parameters before inference so the scheduler can separate initialization from projection.
 
-Set `ARIES_BACKEND_MODE=device` or `DXM1_BACKEND_MODE=device` before opening the device on Linux. Each backend checks its character device and calls `fuser` before dispatch. Missing tools, busy devices and runtime failures raise errors. Set `XYLO_CACHE_DIR` to choose a private directory for compiled graphs containing quantized weights. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`.
+To use a card, set `ARIES_BACKEND_MODE=device` or `DXM1_BACKEND_MODE=device` before opening the device on Linux. Each backend checks its character device and calls `fuser` before dispatch. Missing tools, busy devices and runtime failures raise errors. Set `XYLO_CACHE_DIR` to choose a private directory for compiled graphs containing quantized weights. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`.
 
 ## Freeze a DX-M1 chain
 
-For a static sequence of 2D Linear blocks, pass a pure function and a representative input. The function must return a single tensor. Use realized parameters and leave intermediate tensors lazy. A fresh chain is needed after a parameter change or a change to the input shape or calibration range.
+For a static sequence of two or more 2D Linear blocks, pass a pure function and a representative input. The function must return a single tensor. Use realized parameters and leave intermediate tensors lazy. A fresh chain is needed after a parameter change or a change to the input shape or calibration range.
 
 ```python
 from tinygrad import Tensor, nn
@@ -61,6 +137,14 @@ with use("DXM1"):
     x = Tensor.randn(5, 23).realize()
     chain = freeze_chain(lambda z: b(a(z).relu()), x)
     print(chain.device_bytes, chain(x).numpy())
+```
+
+This needs `xylo-dx-chain`, which `native/build.sh` links from a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout:
+
+```sh
+git clone --branch v0.6.0 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
+cargo fetch --locked --manifest-path ../dx-open-runtime/runtime/Cargo.toml
+bash native/build.sh ../dx-open-runtime ~/.local/bin
 ```
 
 The adapter plans memory offline. In device mode the runtime selects a resident chain or serial submissions according to layout and driver support. The `device_resident=true` and `device_resident=false` counters record the runtime's decision.
