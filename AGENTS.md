@@ -3,7 +3,7 @@
 
 # AGENTS.md
 
-Guide for automated agents working in `tinygrad-xyloNPU`. To install and try it, follow the quickstart in [README.md](README.md#quickstart-for-agents).
+Guide for automated agents working in `tinygrad-xyloNPU`. To install and try it, follow [docs/agent-quickstart.md](docs/agent-quickstart.md).
 
 ## Repository map
 
