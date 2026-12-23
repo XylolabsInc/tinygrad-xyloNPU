@@ -21,12 +21,20 @@
 
 This package adds two devices to stock tinygrad 0.14.0: `ARIES` for Mobilint ARIES and `DXM1` for DEEPX DX-M1. A matmul, Linear or small Conv2d (1x1 or 3x3 kernel, stride 1, one image) is quantized to 8 bits and becomes one NPU graph, together with its bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
 
-## Quickstart for humans
+## Quickstart with agents
+
+```sh
+claude "Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/agent-quickstart.md"
+```
+
+Codex and other coding agents take the same text.
+
+## Slowstart for humans
 
 These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and two ARIES tools (`mxcc` and `aries-rt`, in `~/.local/bin`):
 
 ```sh
-sudo apt install -y clang curl git
+sudo apt update && sudo apt install -y clang curl git
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
@@ -81,21 +89,7 @@ DEVICE=DXM1 xylo-run model.py
 {'compiles': 1, 'linear': 1, 'sim': 1}
 ```
 
-To run on a real MLA100 or DX-M1 you need Linux, the card's driver and `fuser` (package `psmisc`); [Run a model](#run-a-model) has the settings.
-
-## Quickstart for agents
-
-Start Claude Code, Codex or another coding agent in an empty folder and paste this:
-
-```text
-Set up https://github.com/XylolabsInc/tinygrad-xyloNPU for me.
-Read README.md, AGENTS.md and docs/agent-quickstart.md there first, then follow
-docs/agent-quickstart.md. Show me the real output of the smoke test. It should be:
-{'compiles': 1, 'linear': 1, 'sim': 1} True
-Ask me before you use sudo, install a driver or open a card.
-```
-
-[docs/agent-quickstart.md](docs/agent-quickstart.md) has the host checks, install steps with fixed versions, the full test suite and fixes for common errors.
+To run on a real ARIES card (MLA100) or DX-M1 you need Linux, the card's driver and `fuser` (package `psmisc`); [Run a model](#run-a-model) has the settings.
 
 ## Run a model
 
