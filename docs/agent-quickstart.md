@@ -42,7 +42,7 @@ uv venv --python 3.14 venv && . venv/bin/activate
 uv pip install '.[test]'
 
 tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
-for pin in aries-open-compiler@v0.1.2 aries-open-runtime@v0.1.2 dx-open-compiler@v0.1.1 dx-open-runtime@v0.1.2; do
+for pin in aries-open-compiler@v0.3.0 aries-open-runtime@v0.3.1 dx-open-compiler@v0.3.1 dx-open-runtime@v0.6.0; do
   repo=${pin%@*}
   git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
   git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
@@ -50,7 +50,7 @@ done
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/aries-open-compiler/Cargo.toml" --bin mxcc
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/aries-open-runtime/Cargo.toml" --bin aries-rt
 cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-compiler/Cargo.toml" --bin dxcc --bin dxcc-sim
-cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-runtime/runtime/Cargo.toml" --bin dx_open_rt
+(cd "$tools/dx-open-runtime" && cargo build --locked --target-dir "$tools/target" --manifest-path runtime/Cargo.toml --bin dx_open_rt)   # reads the AVX2 setting from its .cargo/config.toml
 export PATH="$tools/target/debug:$PATH" DX_RUNTIME_ROOT="$tools/dx-open-runtime"
 bash native/build.sh "$DX_RUNTIME_ROOT" "$VIRTUAL_ENV/bin"
 ```
