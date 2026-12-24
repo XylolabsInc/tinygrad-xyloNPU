@@ -1,10 +1,12 @@
 # Set up tinygrad-xyloNPU with a coding agent
 
-```sh
-claude "Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/agent-quickstart.md"
+Give your coding agent this prompt:
+
+```text
+Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/agent-quickstart.md
 ```
 
-Start it in an empty folder. Codex and other coding agents take the same text.
+Start it in an empty folder.
 
 ## For the agent
 
