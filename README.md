@@ -79,7 +79,7 @@ sudo apt install -y build-essential
 curl -sSf https://sh.rustup.rs | sh -s -- -y
 . "$HOME/.cargo/env"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
-cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.3.1 --root ~/.local dxcc-sim
+cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
 DEVICE=DXM1 xylo-run model.py
 ```
 
@@ -136,7 +136,7 @@ with use("DXM1"):
 This needs `xylo-dx-chain`, which `native/build.sh` links from a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout:
 
 ```sh
-git clone --branch v0.6.0 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
+git clone --branch v0.7.0 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
 cargo fetch --locked --manifest-path ../dx-open-runtime/runtime/Cargo.toml
 bash native/build.sh ../dx-open-runtime ~/.local/bin
 ```

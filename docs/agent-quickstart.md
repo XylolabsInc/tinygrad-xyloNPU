@@ -51,7 +51,7 @@ uv venv --python 3.14 venv && . venv/bin/activate
 uv pip install '.[test]'
 
 tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
-for pin in aries-open-compiler@v0.3.0 aries-open-runtime@v0.3.1 dx-open-compiler@v0.3.1 dx-open-runtime@v0.6.0; do
+for pin in aries-open-compiler@v0.3.0 aries-open-runtime@v0.4.0 dx-open-compiler@v0.4.0 dx-open-runtime@v0.7.0; do
   repo=${pin%@*}
   git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
   git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
