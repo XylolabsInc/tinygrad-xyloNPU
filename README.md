@@ -136,7 +136,7 @@ with use("DXM1"):
 This needs `xylo-dx-chain`, which `native/build.sh` links from a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout:
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
+git clone --branch v0.7.1 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
 cargo fetch --locked --manifest-path ../dx-open-runtime/runtime/Cargo.toml
 bash native/build.sh ../dx-open-runtime ~/.local/bin
 ```
