@@ -15,7 +15,7 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.14%2B-555555" alt="Python 3.14 or newer"></a>
   <a href="https://github.com/tinygrad/tinygrad/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/tinygrad-0.14.0-555555" alt="tinygrad 0.14.0"></a>
   <br>
-  <a href="https://github.com/XylolabsInc/aries-open-suite"><img src="https://img.shields.io/badge/Mobilint%20ARIES-0969da" alt="Mobilint ARIES"></a>
+  <a href="https://github.com/XylolabsInc/mblt-open-suite"><img src="https://img.shields.io/badge/Mobilint%20ARIES-0969da" alt="Mobilint ARIES"></a>
   <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
 </p>
 
@@ -37,7 +37,7 @@ These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https:/
 sudo apt update && sudo apt install -y clang curl git
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/aries-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
 
 git clone --branch v0.1.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
