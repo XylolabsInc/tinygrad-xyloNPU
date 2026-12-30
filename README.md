@@ -72,15 +72,11 @@ DEVICE=ARIES xylo-run model.py
 
 The last line says that one linear layer was compiled and ran in the simulator. A `fallback` entry there counts the kernels that ran on the CPU instead. On the second run `compiles` becomes `disk_hits`, because the graph is cached.
 
-For the DX-M1, install its tools too. The installers below fetch `dxcc` 0.5.0 and `dx_open_rt` 0.7.4. The DX-M1 path also needs `dxcc-sim` on `PATH` to check compiled graphs and run the simulator. It ships as source. For the `dxcc-sim` 0.4.0 used here, you need the [dx-open-compiler v0.4.0 source](https://github.com/XylolabsInc/dx-open-compiler/tree/v0.4.0/crates/dxcc-sim), [Rust](https://rustup.rs) 1.98 or newer, and a C linker.
+For the DX-M1, install its tools too. The installers below fetch `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4. The DX-M1 path uses `dxcc-sim` to check compiled graphs and run the simulator.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.0/scripts/install.sh | bash -s -- --prebuilt --version v0.5.0
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
-sudo apt install -y build-essential
-curl -sSf https://sh.rustup.rs | sh -s -- -y
-. "$HOME/.cargo/env"
-cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
 DEVICE=DXM1 xylo-run model.py
 ```
 

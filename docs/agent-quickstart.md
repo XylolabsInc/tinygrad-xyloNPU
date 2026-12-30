@@ -42,7 +42,7 @@ command -v curl tar sha256sum  # download, unpack and verify the tool releases
 ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
 ```
 
-Install from the `v0.2.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The ARIES installer fetches the latest release binaries. The smoke test and suite used `mxcc` 0.9.0 and `aries-rt` 0.12.0. The DX installers below select `dxcc` 0.5.0 and `dx_open_rt` 0.7.4.
+Install from the `v0.2.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The ARIES installer fetches the latest release binaries. The smoke test and suite used `mxcc` 0.9.0 and `aries-rt` 0.12.0. The DX installers below select `dxcc` 0.5.1 and `dx_open_rt` 0.7.4.
 
 ```sh
 git clone --branch v0.2.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
@@ -51,7 +51,7 @@ uv pip install '.[test]'
 
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.0/scripts/install.sh | bash -s -- --prebuilt --version v0.5.0
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 ```
 
@@ -72,13 +72,9 @@ EOF
 # A rerun reads the cached graph: {'disk_hits': 1, 'linear': 1, 'sim': 1} True
 ```
 
-The full host-simulator suite runs both backends. It needs `dxcc-sim` on `PATH` for DX-M1 graph checks and execution. The simulator ships as source. For `dxcc-sim` 0.4.0, used here, you need the [dx-open-compiler v0.4.0 source](https://github.com/XylolabsInc/dx-open-compiler/tree/v0.4.0/crates/dxcc-sim), Rust 1.98 or newer, and a C linker.
+The full host-simulator suite runs both backends. DX-M1 graph checks and execution use `dxcc-sim`.
 
 ```sh
-sudo apt install -y build-essential
-curl -sSf https://sh.rustup.rs | sh -s -- -y
-. "$HOME/.cargo/env"
-cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
 set -o pipefail
 DEV=CPU python -m pytest -q -s tests | tail -1
 # 48 passed in 30.40s
@@ -97,15 +93,15 @@ Needs the device. From a root shell with the same tools on `PATH`, plus [`xylo-d
 Common failures:
 
 - `FileNotFoundError: [Errno 2] No such file or directory: 'clang'` → install clang and put it on `PATH`; tinygrad compiles every CPU kernel with it.
-- `FileNotFoundError: mxcc is required on PATH` (or `aries-rt`, `dxcc`, `dxcc-sim`, `dx_open_rt`, `xylo-dx-chain`) → add `~/.local/bin` and the directory containing `dxcc-sim` to `PATH`. For the device chain, see [Freeze a DX-M1 chain](../README.md#freeze-a-dx-m1-chain).
+- `FileNotFoundError: mxcc is required on PATH` (or `aries-rt`, `dxcc`, `dxcc-sim`, `dx_open_rt`, `xylo-dx-chain`) → add `~/.local/bin` to `PATH`. For the device chain, see [Freeze a DX-M1 chain](../README.md#freeze-a-dx-m1-chain).
 - `FileNotFoundError: missing NPU character device /dev/aries0` (or `/dev/dxrt0`) → unset `ARIES_BACKEND_MODE` and `DXM1_BACKEND_MODE` to use the simulators.
 - `RuntimeError: cannot confirm /dev/aries0 is idle` → use `fuser -v /dev/aries0` to look for other processes or check the error from `fuser`.
 - `RuntimeError: corrupt cached artifact` → delete the named hash directory under `XYLO_CACHE_DIR`.
-- `error: cannot create the lock file ... because --locked was passed to prevent this` → for a source build of `dxcc-sim` or `xylo-dx-chain`, use the corresponding release checkout with its `Cargo.lock`.
+- `error: cannot create the lock file ... because --locked was passed to prevent this` → for a source build of `xylo-dx-chain`, use the corresponding release checkout with its `Cargo.lock`.
 
 Outputs:
 
 - `venv/` in the clone contains tinygrad 0.15.0 and this package. `ops_aries.py` and `ops_dxm1.py` land in `venv/lib/python3.15/site-packages/tinygrad/runtime/`, and `xylo-run` lands in `venv/bin/`.
-- `~/.local/bin/` contains `mxcc`, `aries-rt`, `dxcc` and the `dx_open_*` runtime tools. Supply `dxcc-sim` separately on `PATH`. The optional device chain instructions install `xylo-dx-chain` in `~/.local/bin/`.
+- `~/.local/bin/` contains `mxcc`, `aries-rt`, `dxcc`, `dxcc-sim` and the `dx_open_*` runtime tools. The optional device chain instructions install `xylo-dx-chain` in `~/.local/bin/`.
 - Compiled NPU graphs, which contain the quantized weights, go in `XYLO_CACHE_DIR`, one directory per content hash. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`. The smoke test uses `$smoke_cache`, and the tests use temporary directories.
 - tinygrad's kernel cache: `CACHEDB`, default `$XDG_CACHE_HOME/tinygrad/cache.db`, or `~/.cache/tinygrad/cache.db` on Linux.
