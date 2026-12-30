@@ -5,14 +5,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tinygrad-xylo-npu"
-version = "0.4.0"
-description = "tinygrad inference backends for DEEPX DX-M1 and Tenstorrent Tensix"
+version = "0.5.0"
+description = "tinygrad inference backends for DEEPX DX-M1, Tenstorrent Tensix and QCS6490 DragonWing"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = ["tinygrad==0.15.0", "numpy>=2", "onnx>=1.20"]
 
 [project.optional-dependencies]
 test = ["pytest>=9"]
+qcs6490 = ["onnxruntime>=1.32", "onnxruntime-qnn>=2.9"]
 
 [project.scripts]
 xylo-run = "tinygrad_xylo_npu.__main__:main"

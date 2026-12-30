@@ -8,7 +8,7 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 Start it in an empty folder.
 
-For Tenstorrent Blackhole, follow the [Tensix setup](tensix.md).
+For Tenstorrent Blackhole, follow the [Tensix setup](tensix.md). For the QCS6490 DragonWing, follow the [QCS6490 setup](qcs6490.md).
 
 ## For the agent
 
@@ -44,10 +44,10 @@ command -v curl tar sha256sum  # download, unpack and verify the tool releases
 ls -l /dev/dxrt0         # needs the device: a character device (crw-...)
 ```
 
-Install from the `v0.4.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The installers below select `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4.
+Install from the `v0.5.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The installers below select `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4.
 
 ```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
+git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install '.[test]'
 
@@ -78,7 +78,7 @@ The host simulator suite uses `dxcc-sim` for graph checks and execution.
 
 ```sh
 set -o pipefail
-DEV=CPU python -m pytest -q -s tests | tail -1
+DEV=CPU python -m pytest -q -s tests/test_backends.py | tail -1
 tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh Python 3.15 venv in a scratch directory
 # PASS: verify-silicon.sh --sim-only
 ```

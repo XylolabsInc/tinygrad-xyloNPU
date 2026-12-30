@@ -18,7 +18,7 @@
   <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
 </p>
 
-This package adds `DXM1` for DEEPX DX-M1 and `TENSIX` for one Tenstorrent Blackhole chip to tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with any matching bias and ReLU. The CPU runs the rest of the model. DX-M1 uses 8-bit weights. Both devices default to their simulators.
+This package adds `DXM1` for DEEPX DX-M1, `TENSIX` for one Tenstorrent Blackhole chip and `QCS6490` for the QCS6490 DragonWing to tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with any matching bias and ReLU. The CPU runs the rest of the model. DX-M1 and QCS6490 use 8-bit weights. DX-M1 and Tensix default to their simulators; for QCS6490, see the [setup and example](docs/qcs6490.md).
 
 ## Quickstart with agents
 
@@ -41,7 +41,7 @@ export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 
-git clone --branch v0.4.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
+git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install .
@@ -82,6 +82,14 @@ Follow the [Tensix setup](docs/tensix.md), then run the [example model](#example
 
 ```sh
 DEVICE=TENSIX xylo-run model.py
+```
+
+### Run on QCS6490 DragonWing
+
+Follow the [QCS6490 DragonWing setup](docs/qcs6490.md), then run the [example model](#example-model) on the board.
+
+```sh
+DEVICE=QCS6490 xylo-run model.py
 ```
 
 ## Run a model
@@ -147,3 +155,5 @@ The adapter plans memory offline when the helper is present. In simulator mode w
 Independent community project; not affiliated with, endorsed by, or sponsored by DEEPX Co., Ltd. DEEPX and DX-M1 are trademarks or registered trademarks of DEEPX Co., Ltd.
 
 Independent community project; not affiliated with, endorsed by, or sponsored by Tenstorrent Inc. Tenstorrent, Tensix, Blackhole, and Wormhole are trademarks or registered trademarks of Tenstorrent Inc.
+
+Independent community project; not affiliated with, endorsed by, or sponsored by Qualcomm Incorporated. Qualcomm, Dragonwing, and Hexagon are trademarks or registered trademarks of Qualcomm Incorporated.
