@@ -42,10 +42,10 @@ command -v curl tar sha256sum  # download, unpack and verify the tool releases
 ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
 ```
 
-Install from a checkout where `pyproject.toml` pins `tinygrad==0.15.0`. The `v0.1.0` tag predates that update. The ARIES installer fetches the latest release binaries. The smoke test and suite used `mxcc` 0.9.0 and `aries-rt` 0.12.0. The DX installers below select `dxcc` 0.5.0 and `dx_open_rt` 0.7.4.
+Install from the `v0.2.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The ARIES installer fetches the latest release binaries. The smoke test and suite used `mxcc` 0.9.0 and `aries-rt` 0.12.0. The DX installers below select `dxcc` 0.5.0 and `dx_open_rt` 0.7.4.
 
 ```sh
-git clone --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
+git clone --branch v0.2.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install '.[test]'
 
@@ -75,6 +75,10 @@ EOF
 The full host-simulator suite runs both backends. It needs `dxcc-sim` on `PATH` for DX-M1 graph checks and execution. The simulator ships as source. For `dxcc-sim` 0.4.0, used here, you need the [dx-open-compiler v0.4.0 source](https://github.com/XylolabsInc/dx-open-compiler/tree/v0.4.0/crates/dxcc-sim), Rust 1.98 or newer, and a C linker.
 
 ```sh
+sudo apt install -y build-essential
+curl -sSf https://sh.rustup.rs | sh -s -- -y
+. "$HOME/.cargo/env"
+cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
 set -o pipefail
 DEV=CPU python -m pytest -q -s tests | tail -1
 # 48 passed in 30.40s

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tinygrad-xylo-npu"
-version = "0.1.0"
+version = "0.2.0"
 description = "W8 inference backends for tinygrad on Mobilint ARIES and DEEPX DX-M1"
 readme = "README.md"
 requires-python = ">=3.14"

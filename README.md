@@ -31,7 +31,7 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 ## Slowstart for humans
 
-These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and the latest ARIES release binaries in `~/.local/bin`. The simulator runs used `mxcc` 0.9.0 and `aries-rt` 0.12.0. Use a checkout that pins tinygrad 0.15.0. The `v0.1.0` tag predates that update.
+These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and the latest ARIES release binaries in `~/.local/bin`. The simulator runs used `mxcc` 0.9.0 and `aries-rt` 0.12.0.
 
 ```sh
 sudo apt update && sudo apt install -y clang curl git
@@ -39,7 +39,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
 
-git clone --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
+git clone --branch v0.2.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install .
@@ -77,7 +77,10 @@ For the DX-M1, install its tools too. The installers below fetch `dxcc` 0.5.0 an
 ```sh
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.0/scripts/install.sh | bash -s -- --prebuilt --version v0.5.0
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
-command -v dxcc-sim
+sudo apt install -y build-essential
+curl -sSf https://sh.rustup.rs | sh -s -- -y
+. "$HOME/.cargo/env"
+cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
 DEVICE=DXM1 xylo-run model.py
 ```
 
