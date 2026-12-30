@@ -1,13 +1,15 @@
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
 """Freeze a serial tinygrad MLP for a DX-M1 session with fixed input ranges."""
 
+import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 from tinygrad import Device, Tensor, dtypes
-from tinygrad.engine.realize import compile_linear, get_call_arg_uops, get_runtime
+from tinygrad.codegen.hcq2 import get_call_arg_uops
+from tinygrad.engine.realize import get_runtime
 from tinygrad.uop.ops import Ops
 
 from .artifacts import digest, lanes, run
@@ -33,7 +35,7 @@ class Chain:
     hashes: tuple[str, ...]
     shape: tuple[int, int]
     outputs: int
-    device_bytes: int
+    device_bytes: int | None
 
     def __call__(self, x: Tensor):
         if x.shape != self.shape or x.dtype != dtypes.float or x.device != "DXM1":
@@ -71,7 +73,8 @@ def freeze_chain(model, example: Tensor) -> Chain:
     dev = Device["DXM1"]
     example = example.contiguous().realize()
     result = model(example).contiguous()
-    calls = compile_linear(result.schedule_linear()).src
+    linear, externs = result.linear_with_externs()
+    calls = Tensor.link(Tensor.compile(linear), externs).src
     prev, features = example.uop.base, example.shape[1]
     if len(calls) < 2:
         raise ValueError("expected at least two Linear blocks")
@@ -100,14 +103,20 @@ def freeze_chain(model, example: Tensor) -> Chain:
     graphs = []
     with tempfile.TemporaryDirectory() as tmp:
         for p, args in stages:
-            w = args[p.w].buffer.numpy()
+            w = np.frombuffer(args[p.w].buffer.as_memoryview(), dtype="<f4")
             w = w.reshape(p.k, p.n).T if p.transpose else w.reshape(p.n, p.k)
-            b = args[p.bias].buffer.numpy() if p.bias is not None else np.zeros(p.n, dtype="<f4")
+            b = (
+                np.frombuffer(args[p.bias].buffer.as_memoryview(), dtype="<f4")
+                if p.bias is not None
+                else np.zeros(p.n, dtype="<f4")
+            )
             if not all(np.isfinite(a).all() for a in (data, w, b)):
                 raise ValueError("nonfinite calibration tensor")
             graph = dev.compiler.bind(dev, p, w, b, dx_bound(data))
             graphs.append(graph)
             if len(graphs) < len(stages):
                 data = simulate(graph, data, Path(tmp))
-    size = int(run("xylo-dx-chain", "--plan", *graphs))
+    size = None
+    if dev.mode == "device" or shutil.which("xylo-dx-chain"):
+        size = int(run("xylo-dx-chain", "--plan", *graphs))
     return Chain(tuple(graphs), tuple(map(digest, graphs)), example.shape, features, size)

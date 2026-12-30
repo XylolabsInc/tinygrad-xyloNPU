@@ -7,12 +7,12 @@ Guide for automated agents working in `tinygrad-xyloNPU`. To install and try it,
 
 ## Repository map
 
-- `src`: the `ARIES` and `DXM1` devices for tinygrad 0.14.0. `native`: a small helper for dx-open-runtime.
-- `verify-silicon.sh`: the test suite on the simulators, then on the cards.
+- `src`: the `ARIES` and `DXM1` devices for tinygrad. `native`: the DX-M1 chain helper for dx-open-runtime.
+- `verify-silicon.sh`: the simulator and device test suite. Pass `--sim-only` to run the simulator suite.
 
 ## Standard commands
 
-In the quickstart's environment, with the NPU tools on `PATH` and `DX_RUNTIME_ROOT` set:
+Use the quickstart environment with the NPU tools and `dxcc-sim` on `PATH`.
 
 ```sh
 DEV=CPU python -m pytest -q -s tests

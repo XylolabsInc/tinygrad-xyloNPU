@@ -35,6 +35,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let mut memory = plan.memory_for(Submission::Automatic, &[], None)?;
     memory.io_bytes = memory.io_bytes.max(arena);
+    // dx-open-runtime: runtime/crates/dx-llm/src/vlm/mod.rs (RESIDENT_LIMIT).
     if memory.device_bytes() > 7_u64 << 29 {
         return Err("chain exceeds 3.50 GiB".into());
     }
@@ -49,7 +50,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut output = vec![0; models[models.len() - 1].outputs[0].logical_bytes()];
     let order: Vec<_> = (0..models.len()).collect();
     let mut session = plan.load(Submission::Automatic, DEFAULT_SPIN_US)?;
-    // Only the runtime can check ABI, coherent mappings, encodings and free plan slots.
     let result = session.run_chain(&order, &input, &mut output)?;
     fs::write(y, output)?;
     println!("device_resident={}", result.device_resident);

@@ -8,7 +8,7 @@
     <text x="63" y="258" font-size="30" fill="#9198a1">tinygrad layers on two NPUs</text>
     <rect x="520" y="110" width="204" height="100" fill="#161b22" stroke="#9198a1" stroke-width="2"/>
     <text x="622" y="154" font-size="28" font-weight="700" text-anchor="middle" fill="#f0f6fc">tinygrad</text>
-    <text x="622" y="188" font-size="24" text-anchor="middle" fill="#9198a1">0.14.0</text>
+    <text x="622" y="188" font-size="24" text-anchor="middle" fill="#9198a1">0.15.0</text>
     <path d="M725 160H770M770 65V255M770 65H818M770 160H818M770 255H818" fill="none" stroke="#58a6ff" stroke-width="4" stroke-linecap="square"/>
     <path d="M834 65l-14 -8v16zM834 160l-14 -8v16zM834 255l-14 -8v16z" fill="#58a6ff"/>
     <rect x="836" y="30" width="384" height="70" fill="#161b22" stroke="#9198a1" stroke-width="2"/>

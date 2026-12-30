@@ -6,7 +6,6 @@ import json
 import math
 import os
 import shutil
-import struct
 import subprocess
 import tempfile
 from collections import OrderedDict
@@ -88,7 +87,7 @@ def onnx_bytes(x_shape, w, bias, pad, relu):
     return model.SerializeToString(deterministic=True)
 
 
-def compile_aries(directory, p, w, b, bound):
+def compile_aries(directory, p, w, b, _bound):
     model = directory / "model.onnx"
     shape = (1, p.k, p.height, p.width) if p.height else (p.m, p.k)
     model.write_bytes(onnx_bytes(shape, w, b, p.pad, p.relu))
@@ -117,19 +116,7 @@ def compile_aries(directory, p, w, b, bound):
     if info["npu_subgraphs"] != 1 or info["bits"] != 8 or info["npu_macs"] != p.m * p.n * p.k * p.kernel**2:
         raise RuntimeError("mxcc did not lower the full W8 projection")
     run("mxcc", "inspect-bundle", pack, "--verify")
-    # Read the one uncompressed subgraph from the MXQP v2 table.
-    data = pack.read_bytes()
-    if data[:6] != b"MXQP\x02\x00":
-        raise RuntimeError("unexpected bundle format")
-    count, toc = struct.unpack_from("<IQ", data, 28)
-    entries = [struct.unpack_from("<HHQQ", data, toc + 72 * i + 4) for i in range(count)]
-    graphs = [(offset, size) for kind, codec, offset, size in entries if kind == codec == 0]
-    if len(graphs) != 1:
-        raise RuntimeError("expected a single uncompressed MXQ")
-    offset, size = graphs[0]
-    subgraph = directory / "projection.mxq"
-    subgraph.write_bytes(data[offset : offset + size])
-    run("mxcc", "validate", subgraph)
+    run("mxcc", "validate", pack)
     return pack
 
 

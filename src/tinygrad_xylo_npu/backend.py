@@ -13,22 +13,15 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
-from tinygrad.device import Compiled, Program, TinyELF
+from tinygrad.device import Compiled, HostAllocator
+from tinygrad.helpers import to_mv
+from tinygrad.renderer import TinyELF
 from tinygrad.renderer.cstyle import ClangRenderer
-from tinygrad.runtime.ops_cpu import CPUAllocator, CPUProgram
+from tinygrad.runtime.ops_cpu import CPUProgram
 from tinygrad.runtime.support.compiler_cpu import ClangCompiler
 
 from .artifacts import Artifacts, compile_aries, compile_dx, dx_shape, fits, lanes, run, tool
 from .match import Plan, match
-
-
-class HostAllocator(CPUAllocator):
-    """CPU-compatible, synchronously accessible buffers, including offset views."""
-
-    def floats(self, buf, count):
-        if buf.size < 4 * count:
-            raise ValueError("undersized projection buffer")
-        return np.frombuffer(self._as_buffer(buf), dtype="<f4", count=count)
 
 
 class ARIESAllocator(HostAllocator):
@@ -78,7 +71,6 @@ class DXM1Compiler(NPUCompiler):
 
 
 class NPURenderer(ClangRenderer):
-    has_threads = False
     supports_float4 = False
 
     def __init__(self, target):
@@ -100,18 +92,17 @@ class DXM1Renderer(NPURenderer):
     compiler_type = DXM1Compiler
 
 
-class NPUProgram(Program):
-    def __init__(self, dev, obj: TinyELF):
-        self.dev = dev
+class NPUProgram(CPUProgram):
+    def __init__(self, dev, obj: TinyELF, links):
         header, elf = obj.lib.split(b"\n", 1)
         plan = json.loads(header)
         self.plan = Plan(**plan) if plan else None
-        self.cpu = CPUProgram(dev, replace(obj, lib=elf))
+        super().__init__(dev, replace(obj, lib=elf), links)
 
-    def __call__(self, *bufs, global_size=(1, 1, 1), local_size=(1, 1, 1), vals=(), wait=False, timeout=None):
+    def __call__(self, *args, global_size=(1, 1, 1), local_size=(1, 1, 1), wait=False, timeout=None):
         p = self.plan
-        if p is not None and not vals:
-            arrays = {i: self.dev.allocator.floats(bufs[i], size) for i, size in p.sizes.items()}
+        if p is not None:
+            arrays = {i: np.frombuffer(to_mv(args[i], size * 4), dtype="<f4") for i, size in p.sizes.items()}
             if all(np.isfinite(a).all() for i, a in arrays.items() if i != p.out):
                 start = time.perf_counter()
                 w = arrays[p.w]
@@ -130,9 +121,7 @@ class NPUProgram(Program):
                     self.dev.counts["relu"] += 1
                 return time.perf_counter() - start if wait else None
         self.dev.counts["fallback"] += 1
-        return self.cpu(
-            *bufs, global_size=global_size, local_size=local_size, vals=vals, wait=wait, timeout=timeout
-        )
+        return super().__call__(*args, global_size=global_size, local_size=local_size, wait=wait, timeout=timeout)
 
 
 class ARIESProgram(NPUProgram):
@@ -210,7 +199,7 @@ class DXM1Program(NPUProgram):
 
 
 class NPUDevice(Compiled):
-    has_copy_queue = False
+    remote = None
 
     def __init__(self, device):
         if ":" in device:
@@ -224,14 +213,18 @@ class NPUDevice(Compiled):
         self.artifacts = Artifacts(device, self.counts)
         machine = platform.machine().lower()
         arch = {"aarch64": "arm64", "amd64": "x86_64"}.get(machine, machine)
-        super().__init__(
-            device, self.allocator_type(self), [self.renderer_type], self.program_type, arch=arch + ",native"
-        )
+        super().__init__(device, self.allocator_type(self), self.program_type, arch=arch + ",native")
+
+    def synchronize(self, timeout=None):
+        # CLI execution and the CPU fallback both complete before returning.
+        pass
 
 
 class ARIESDevice(NPUDevice):
-    allocator_type, renderer_type, program_type = ARIESAllocator, ARIESRenderer, ARIESProgram
+    renderers = [ARIESRenderer]
+    allocator_type, program_type = ARIESAllocator, ARIESProgram
 
 
 class DXM1Device(NPUDevice):
-    allocator_type, renderer_type, program_type = DXM1Allocator, DXM1Renderer, DXM1Program
+    renderers = [DXM1Renderer]
+    allocator_type, program_type = DXM1Allocator, DXM1Program

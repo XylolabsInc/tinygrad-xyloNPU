@@ -9,7 +9,7 @@ version = "0.1.0"
 description = "W8 inference backends for tinygrad on Mobilint ARIES and DEEPX DX-M1"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = ["tinygrad==0.14.0", "numpy>=2", "onnx>=1.20"]
+dependencies = ["tinygrad==0.15.0", "numpy>=2", "onnx>=1.20"]
 
 [project.optional-dependencies]
 test = ["pytest>=9"]

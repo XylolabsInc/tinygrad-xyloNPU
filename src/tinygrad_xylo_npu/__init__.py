@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-"""Scoped device selection for stock tinygrad 0.14.0."""
+"""Scoped device selection for tinygrad."""
 
 import os
 

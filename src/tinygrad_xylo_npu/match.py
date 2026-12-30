@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-"""Recognize complete FP32 reductions in tinygrad 0.14's linearized UOps."""
+"""Recognize complete FP32 reductions in linearized UOps."""
 
 from dataclasses import dataclass
 from itertools import permutations
@@ -7,7 +7,7 @@ from math import prod
 
 from tinygrad import UOp, dtypes
 from tinygrad.dtype import AddrSpace
-from tinygrad.uop.ops import AxisType, Ops, PatternMatcher, UPat
+from tinygrad.uop.ops import Ops, PatternMatcher, UPat
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ def literal(u):
 
 
 def extent(u):
-    size = literal(u.src[0])
+    size = literal(u.src[0].without_after)
     require(type(size) is int and size > 0)
     return size
 
@@ -93,7 +93,7 @@ def bounds(u):
 def access(idx):
     require(idx.op is Ops.INDEX and len(idx.src) == 2)
     param, expr = idx.src
-    require(param.op is Ops.PARAM and param.addrspace == AddrSpace.GLOBAL)
+    require(param.op is Ops.REFPARAM and param.addrspace == AddrSpace.GLOBAL)
     return param.arg.slot, affine(expr)
 
 
@@ -128,7 +128,7 @@ def epilogue(value, reg, end):
     bias = None
     if value.op is Ops.ADD:
         first, second = value.src
-        if first.op is Ops.LOAD and first.src[0].src[0].op is Ops.PARAM:
+        if first.op is Ops.LOAD and first.src[0].src[0].op is Ops.REFPARAM:
             first, second = second, first
         require(second.op is Ops.LOAD and len(second.src) == 1)
         bias = access(second.src[0])
@@ -191,7 +191,8 @@ def identify(loops, red, x, w, out, bias, relu):
 
 def match(uops: list[UOp]) -> Plan | None:
     """Reject partial, symbolic, vectorized and multi-output kernels."""
-    params = [u for u in uops if u.op is Ops.PARAM]
+    # Clang's packed entry point reads the tensor pointers through REFPARAMs.
+    params = [u for u in uops if u.op is Ops.REFPARAM]
     stores = [u for u in uops if u.op is Ops.STORE]
     if len(stores) != 3 or len(params) not in (3, 4):
         return None
@@ -217,13 +218,19 @@ def match(uops: list[UOp]) -> Plan | None:
         require(after.op is Ops.AFTER and literal(offset) == 0)
         reg = after.src[0]
         require(reg.op is Ops.BUFFER and reg.addrspace == AddrSpace.REG and reg.shape == (1,))
-        loops = [u for u in uops if u.op is Ops.RANGE and u.arg[-1] is AxisType.WEAK]
-        red = [u for u in uops if u.op is Ops.RANGE and u.arg[-1] is AxisType.REDUCE]
-        require(sum(u.op is Ops.RANGE for u in uops) == len(loops) + len(red))
-        require(len(after.src) >= 2 and after.src[1] is init and set(after.src[2:]) == set(red))
+        require(len(after.src) >= 2 and after.src[1] is init)
         idx = init.src[0]
         require(idx.op is Ops.INDEX and idx.src[0].op is Ops.AFTER and literal(idx.src[1]) == 0)
-        require(idx.src[0].src[0] is reg and set(idx.src[0].src[1:]) == set(loops))
+        require(idx.src[0].src[0] is reg)
+        ranges = [u for u in uops if u.op is Ops.RANGE]
+        loops = [u for u in ranges if u in idx.src[0].src[1:]]
+        red = [u for u in ranges if u in after.src[2:]]
+        require(
+            set(idx.src[0].src[1:]) == set(loops)
+            and set(after.src[2:]) == set(red)
+            and set(ranges) == set(loops).union(red)
+            and len(ranges) == len(loops) + len(red)
+        )
         ends = [u for u in uops if u.op is Ops.END]
         require(len(ends) == len(loops) + len(red))
         end = step

@@ -2,10 +2,10 @@
 """Integration tests. All numerical outputs come from a stock tinygrad realization."""
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-from importlib.metadata import version
 
 import numpy as np
 import pytest
@@ -34,7 +34,7 @@ def dev(request, tmp_path, monkeypatch):
     monkeypatch.setenv("XYLO_CACHE_DIR", str(cache / "graphs"))
     with use(request.param):
         d = Device.default
-        assert version("tinygrad") == "0.14.0" and d.device == request.param
+        assert d.device == request.param
         assert d.mode == os.getenv(f"{d.device}_BACKEND_MODE", "sim")
         d.counts.clear()
         yield d
@@ -201,12 +201,13 @@ def test_device_errors(name, cls, tmp_path, monkeypatch):
     monkeypatch.setenv(name + "_BACKEND_MODE", "other")
     with pytest.raises(ValueError, match="sim or device"):
         cls(name)
+    missing = tmp_path / "missing"
     with pytest.raises(FileNotFoundError, match="missing NPU"):
-        check_device(tmp_path / "missing")
-    if not cls.allocator_type.node.exists():
-        monkeypatch.setenv(name + "_BACKEND_MODE", "device")
-        with pytest.raises(FileNotFoundError, match="missing NPU"):
-            cls(name)
+        check_device(missing)
+    monkeypatch.setattr(cls.allocator_type, "node", missing)
+    monkeypatch.setenv(name + "_BACKEND_MODE", "device")
+    with pytest.raises(FileNotFoundError, match="missing NPU"):
+        cls(name)
 
 
 def test_memory_guard():
@@ -228,7 +229,11 @@ def test_dx_chain(dev):
     x = draw(5, 23)
     eager = model(x).numpy()
     chain = freeze_chain(model, x)
-    assert len(chain.graphs) == 2 and 0 < chain.device_bytes <= 7 << 29
+    assert len(chain.graphs) == 2
+    if dev.mode == "sim" and not shutil.which("xylo-dx-chain"):
+        assert chain.device_bytes is None
+    else:
+        assert 0 < chain.device_bytes <= 7 << 29
     assert dev.counts["memory_hits"] >= 2
     np.testing.assert_array_equal(chain(x).numpy(), eager)
     if dev.mode == "sim":
