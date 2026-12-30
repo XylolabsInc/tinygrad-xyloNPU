@@ -11,9 +11,9 @@ Start it in an empty folder.
 ## For the agent
 
 - Ask the user before you use sudo, install or load a driver, or open a card.
-- Read [README.md](../README.md) and [AGENTS.md](../AGENTS.md) first. The steps below clone the repository themselves; git may warn that the release tag "is not a commit", which is harmless.
+- Read [README.md](../README.md) and [AGENTS.md](../AGENTS.md) first. The steps below clone the default branch.
 - Run the prerequisite checks. If something is missing, tell the user and ask before you install it. If not, carry on without asking. Skip everything marked "needs the device" unless the user wants to use a card.
-- Follow [Steps](#steps) with the release they name, as far as the smoke test. Building the NPU tools takes a while and about 5 GB. Stop there; the rest of the page is for later requests. The last output line should be:
+- Follow [Steps](#steps) through the ARIES smoke test. The installers download and verify the Linux x86-64 release binaries. Stop after the smoke test. Its last line should match this output.
 
   ```text
   {'compiles': 1, 'linear': 1, 'sim': 1} True
@@ -30,44 +30,36 @@ The default mode uses the host simulators. Device mode needs an idle MLA100 or D
 
 ## Steps
 
-Last run on Linux x86_64 with Python 3.14.0, clang 23.1.7, Rust 1.100.1 and uv 0.9.8. The default `sim` mode runs every compiled graph in the host simulators, so no NPU is needed.
+Last run on Linux x86_64 with Python 3.15.3, clang 18.1.3 and uv 0.14.0. The default `sim` mode runs every compiled graph in the host simulators, so no NPU is needed.
 
 ```sh
-uname -sm                # Linux x86_64; device mode needs Linux
+uname -sm                # Linux x86_64 for the release binaries
 git --version            # any git
-uv --version             # uv 0.9.8 in the last run
-uv python find 3.14      # a CPython 3.14 path (requires-python >=3.14); uv venv downloads one if missing
-clang --version          # any clang; tinygrad 0.14.0 compiles its CPU kernels with it
-rustc --version          # rustc 1.100 or newer (dx-open-runtime sets rust-version 1.100)
-df -Pk "${TMPDIR:-/tmp}" | awk 'NR==2 {print ($4 >= 8388608) ? "disk-ok" : "need 8 GiB"}'   # disk-ok
+uv --version             # uv 0.14.0 in the last run
+uv python find 3.15      # uv venv can download CPython 3.15 if it is missing
+clang --version          # tinygrad 0.15.0 compiles CPU kernels with clang
+command -v curl tar sha256sum  # download, unpack and verify the tool releases
 ls -l /dev/aries0 /dev/dxrt0   # needs the device: two character devices (crw-...)
 ```
 
-Install from the `v0.1.0` tag. `pyproject.toml` pins `tinygrad==0.14.0`. The NPU tools build at release tags with each repo's `Cargo.lock` (`--locked`).
+Install from a checkout where `pyproject.toml` pins `tinygrad==0.15.0`. The `v0.1.0` tag predates that update. The ARIES installer fetches the latest release binaries. The smoke test and suite used `mxcc` 0.9.0 and `aries-rt` 0.12.0. The DX installers below select `dxcc` 0.5.0 and `dx_open_rt` 0.7.4.
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
-uv venv --python 3.14 venv && . venv/bin/activate
+git clone --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
+uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install '.[test]'
 
-tools=$(mktemp -d "${TMPDIR:-/tmp}/xylo-tools.XXXXXX")
-for pin in mblt-open-compiler@v0.4.0 mblt-open-runtime@v0.5.0 dx-open-compiler@v0.4.0 dx-open-runtime@v0.7.1; do
-  repo=${pin%@*}
-  git clone -q --filter=blob:none "https://github.com/XylolabsInc/$repo.git" "$tools/$repo"
-  git -C "$tools/$repo" -c advice.detachedHead=false checkout -q "${pin#*@}"
-done
-cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/mblt-open-compiler/Cargo.toml" --bin mxcc
-cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/mblt-open-runtime/Cargo.toml" --bin aries-rt
-cargo build --locked --target-dir "$tools/target" --manifest-path "$tools/dx-open-compiler/Cargo.toml" --bin dxcc --bin dxcc-sim
-(cd "$tools/dx-open-runtime" && cargo build --locked --target-dir "$tools/target" --manifest-path runtime/Cargo.toml --bin dx_open_rt)   # reads the AVX2 setting from its .cargo/config.toml
-export PATH="$tools/target/debug:$PATH" DX_RUNTIME_ROOT="$tools/dx-open-runtime"
-bash native/build.sh "$DX_RUNTIME_ROOT" "$VIRTUAL_ENV/bin"
+export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.0/scripts/install.sh | bash -s -- --prebuilt --version v0.5.0
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 ```
 
 Smoke test, a 3x7 by 7x11 matmul on the ARIES host simulator:
 
 ```sh
-XYLO_CACHE_DIR="$tools/graphs" python - <<'EOF'
+smoke_cache=$(mktemp -d "${TMPDIR:-/tmp}/xylo-smoke.XXXXXX")
+XYLO_CACHE_DIR="$smoke_cache" python - <<'EOF'
 import numpy as np
 from tinygrad import Tensor
 from tinygrad_xylo_npu import stats, use
@@ -80,18 +72,19 @@ EOF
 # A rerun reads the cached graph: {'disk_hits': 1, 'linear': 1, 'sim': 1} True
 ```
 
-Full host-simulator suite, both backends:
+The full host-simulator suite runs both backends. It needs `dxcc-sim` on `PATH` for DX-M1 graph checks and execution. The simulator ships as source. For `dxcc-sim` 0.4.0, used here, you need the [dx-open-compiler v0.4.0 source](https://github.com/XylolabsInc/dx-open-compiler/tree/v0.4.0/crates/dxcc-sim), Rust 1.98 or newer, and a C linker.
 
 ```sh
-DEV=CPU python -m pytest -q -s tests | tail -1    # 3 to 5 minutes
-# 48 passed in 196.16s (0:03:16)
-tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh venv in a scratch directory, about 12 minutes
+set -o pipefail
+DEV=CPU python -m pytest -q -s tests | tail -1
+# 48 passed in 30.40s
+tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh Python 3.15 venv in a scratch directory
 # PASS: verify-silicon.sh --sim-only
 ```
 
-`tests/verify-silicon-sim.sh` prints `SKIP: ... is missing ...` and exits 0 when a tool or `DX_RUNTIME_ROOT` is missing.
+`tests/verify-silicon-sim.sh` prints `SKIP: ... is missing ...` and exits 0 when `uv`, `clang`, `mxcc`, `aries-rt`, `dxcc`, `dxcc-sim` or `dx_open_rt` is missing.
 
-Needs the device. From a root shell with the same `PATH` and `DX_RUNTIME_ROOT`, `verify-silicon.sh` runs the suite on the simulators and then on `/dev/aries0` and `/dev/dxrt0`. It takes a lock and uses `fuser` to check that both devices are idle before and after the device run:
+Needs the device. From a root shell with the same tools on `PATH`, plus [`xylo-dx-chain`](../README.md#freeze-a-dx-m1-chain), `flock` and `fuser`, `verify-silicon.sh` runs the suite on the simulators and then on `/dev/aries0` and `/dev/dxrt0`. It takes a lock and uses `fuser` to check that both devices are idle before and after the device run.
 
 ```sh
 ./verify-silicon.sh
@@ -100,15 +93,15 @@ Needs the device. From a root shell with the same `PATH` and `DX_RUNTIME_ROOT`, 
 Common failures:
 
 - `FileNotFoundError: [Errno 2] No such file or directory: 'clang'` → install clang and put it on `PATH`; tinygrad compiles every CPU kernel with it.
-- `FileNotFoundError: mxcc is required on PATH` (or `aries-rt`, `dxcc`, `dxcc-sim`, `dx_open_rt`, `xylo-dx-chain`) → `export PATH="$tools/target/debug:$PATH"`, and run `native/build.sh` for `xylo-dx-chain`.
+- `FileNotFoundError: mxcc is required on PATH` (or `aries-rt`, `dxcc`, `dxcc-sim`, `dx_open_rt`, `xylo-dx-chain`) → add `~/.local/bin` and the directory containing `dxcc-sim` to `PATH`. For the device chain, see [Freeze a DX-M1 chain](../README.md#freeze-a-dx-m1-chain).
 - `FileNotFoundError: missing NPU character device /dev/aries0` (or `/dev/dxrt0`) → unset `ARIES_BACKEND_MODE` and `DXM1_BACKEND_MODE` to use the simulators.
-- `RuntimeError: cannot confirm /dev/aries0 is idle` → another process holds the device; `fuser -v /dev/aries0` names it.
+- `RuntimeError: cannot confirm /dev/aries0 is idle` → use `fuser -v /dev/aries0` to look for other processes or check the error from `fuser`.
 - `RuntimeError: corrupt cached artifact` → delete the named hash directory under `XYLO_CACHE_DIR`.
-- `error: cannot create the lock file ... because --locked was passed to prevent this` → the clone is at a commit without a `Cargo.lock`; rerun the `git checkout` line for the pinned tag.
+- `error: cannot create the lock file ... because --locked was passed to prevent this` → for a source build of `dxcc-sim` or `xylo-dx-chain`, use the corresponding release checkout with its `Cargo.lock`.
 
 Outputs:
 
-- `venv/` in the clone: tinygrad 0.14.0 and this package. `ops_aries.py` and `ops_dxm1.py` land in `venv/lib/python3.14/site-packages/tinygrad/runtime/`, and `xylo-run` and `xylo-dx-chain` in `venv/bin/`.
-- `$tools/target/debug/`: `mxcc`, `aries-rt`, `dxcc`, `dxcc-sim` and `dx_open_rt`. The debug build tree takes about 5 GB. Crate downloads go to `$CARGO_HOME` (default `~/.cargo`).
-- Compiled NPU graphs, which contain the quantized weights: `XYLO_CACHE_DIR`, default `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`, one directory per content hash. The tests use a pytest temporary directory instead.
+- `venv/` in the clone contains tinygrad 0.15.0 and this package. `ops_aries.py` and `ops_dxm1.py` land in `venv/lib/python3.15/site-packages/tinygrad/runtime/`, and `xylo-run` lands in `venv/bin/`.
+- `~/.local/bin/` contains `mxcc`, `aries-rt`, `dxcc` and the `dx_open_*` runtime tools. Supply `dxcc-sim` separately on `PATH`. The optional device chain instructions install `xylo-dx-chain` in `~/.local/bin/`.
+- Compiled NPU graphs, which contain the quantized weights, go in `XYLO_CACHE_DIR`, one directory per content hash. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`. The smoke test uses `$smoke_cache`, and the tests use temporary directories.
 - tinygrad's kernel cache: `CACHEDB`, default `$XDG_CACHE_HOME/tinygrad/cache.db`, or `~/.cache/tinygrad/cache.db` on Linux.

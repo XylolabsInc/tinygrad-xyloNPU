@@ -13,13 +13,13 @@
   <a href="https://github.com/XylolabsInc/tinygrad-xyloNPU/releases"><img src="https://img.shields.io/github/v/release/XylolabsInc/tinygrad-xyloNPU?color=0969da" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-555555" alt="Apache-2.0 license"></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.14%2B-555555" alt="Python 3.14 or newer"></a>
-  <a href="https://github.com/tinygrad/tinygrad/releases/tag/v0.14.0"><img src="https://img.shields.io/badge/tinygrad-0.14.0-555555" alt="tinygrad 0.14.0"></a>
+  <a href="https://github.com/tinygrad/tinygrad/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/tinygrad-0.15.0-555555" alt="tinygrad 0.15.0"></a>
   <br>
   <a href="https://github.com/XylolabsInc/mblt-open-suite"><img src="https://img.shields.io/badge/Mobilint%20ARIES-0969da" alt="Mobilint ARIES"></a>
   <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
 </p>
 
-This package adds two devices to stock tinygrad 0.14.0: `ARIES` for Mobilint ARIES and `DXM1` for DEEPX DX-M1. A matmul, Linear or small Conv2d (1x1 or 3x3 kernel, stride 1, one image) is quantized to 8 bits and becomes one NPU graph, together with its bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
+This package adds two devices to stock tinygrad 0.15.0: `ARIES` for Mobilint ARIES and `DXM1` for DEEPX DX-M1. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with 8-bit weights and any matching bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
 
 ## Quickstart with agents
 
@@ -31,7 +31,7 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 ## Slowstart for humans
 
-These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and two ARIES tools (`mxcc` and `aries-rt`, in `~/.local/bin`):
+These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and the latest ARIES release binaries in `~/.local/bin`. The simulator runs used `mxcc` 0.9.0 and `aries-rt` 0.12.0. Use a checkout that pins tinygrad 0.15.0. The `v0.1.0` tag predates that update.
 
 ```sh
 sudo apt update && sudo apt install -y clang curl git
@@ -39,9 +39,9 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
 
-git clone --branch v0.1.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
+git clone --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
-uv venv --python 3.14 venv && . venv/bin/activate
+uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install .
 ```
 
@@ -72,14 +72,12 @@ DEVICE=ARIES xylo-run model.py
 
 The last line says that one linear layer was compiled and ran in the simulator. A `fallback` entry there counts the kernels that ran on the CPU instead. On the second run `compiles` becomes `disk_hits`, because the graph is cached.
 
-For the DX-M1, install its tools too. `dxcc` and `dx_open_rt` come as binaries; the simulator is built from source with [Rust](https://rustup.rs) 1.100 or newer:
+For the DX-M1, install its tools too. The installers below fetch `dxcc` 0.5.0 and `dx_open_rt` 0.7.4. The DX-M1 path also needs `dxcc-sim` on `PATH` to check compiled graphs and run the simulator. It ships as source. For the `dxcc-sim` 0.4.0 used here, you need the [dx-open-compiler v0.4.0 source](https://github.com/XylolabsInc/dx-open-compiler/tree/v0.4.0/crates/dxcc-sim), [Rust](https://rustup.rs) 1.98 or newer, and a C linker.
 
 ```sh
-sudo apt install -y build-essential
-curl -sSf https://sh.rustup.rs | sh -s -- -y
-. "$HOME/.cargo/env"
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
-cargo install --locked --git https://github.com/XylolabsInc/dx-open-compiler --tag v0.4.0 --root ~/.local dxcc-sim
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.0/scripts/install.sh | bash -s -- --prebuilt --version v0.5.0
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
+command -v dxcc-sim
 DEVICE=DXM1 xylo-run model.py
 ```
 
@@ -133,15 +131,15 @@ with use("DXM1"):
     print(chain.device_bytes, chain(x).numpy())
 ```
 
-This needs `xylo-dx-chain`, which `native/build.sh` links from a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout:
+Device mode needs the `xylo-dx-chain` helper. For offline memory planning in simulator mode, you can install it too. The helper comes from this repository's `native/build.sh` and links against a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout. This optional step needs Rust 1.100 or newer.
 
 ```sh
-git clone --branch v0.7.1 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
+git clone --branch v0.7.4 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
 cargo fetch --locked --manifest-path ../dx-open-runtime/runtime/Cargo.toml
 bash native/build.sh ../dx-open-runtime ~/.local/bin
 ```
 
-The adapter plans memory offline. In device mode the runtime selects a resident chain or serial submissions according to layout and driver support. The `device_resident=true` and `device_resident=false` counters record the runtime's decision.
+The adapter plans memory offline when the helper is present. In simulator mode without the helper, `device_bytes` is `None` and the chain still runs. In device mode the runtime selects a resident chain or serial submissions according to layout and driver support. The `device_resident=true` and `device_resident=false` counters record the runtime's decision.
 
 ## Hardware checks
 
