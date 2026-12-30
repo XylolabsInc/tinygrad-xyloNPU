@@ -13,14 +13,11 @@ from tinygrad import Context, Device, Tensor, Variable, dtypes, nn
 
 from tinygrad_xylo_npu import use
 from tinygrad_xylo_npu.artifacts import fits
-from tinygrad_xylo_npu.backend import ARIESDevice, DXM1Device, check_device
+from tinygrad_xylo_npu.backend import DXM1Device, check_device
 from tinygrad_xylo_npu.match import Plan
 
 
-DEVICES = [os.environ["DEVICE"]] if os.getenv("DEVICE") else ["ARIES", "DXM1"]
-
-
-@pytest.fixture(params=DEVICES)
+@pytest.fixture
 def dev(request, tmp_path, monkeypatch):
     cache = tmp_path
     # Run both sides of the A/B comparison against the same artifact directory.
@@ -32,10 +29,10 @@ def dev(request, tmp_path, monkeypatch):
     }:
         cache = Path(os.environ["XYLO_AB_DIR"])
     monkeypatch.setenv("XYLO_CACHE_DIR", str(cache / "graphs"))
-    with use(request.param):
+    with use("DXM1"):
         d = Device.default
-        assert d.device == request.param
-        assert d.mode == os.getenv(f"{d.device}_BACKEND_MODE", "sim")
+        assert d.device == "DXM1"
+        assert d.mode == os.getenv("DXM1_BACKEND_MODE", "sim")
         d.counts.clear()
         yield d
 
@@ -196,27 +193,23 @@ def test_invalid_input(dev):
     assert dev.counts[dev.mode] == 0
 
 
-@pytest.mark.parametrize("name,cls", [("ARIES", ARIESDevice), ("DXM1", DXM1Device)])
-def test_device_errors(name, cls, tmp_path, monkeypatch):
-    monkeypatch.setenv(name + "_BACKEND_MODE", "other")
+def test_device_errors(tmp_path, monkeypatch):
+    monkeypatch.setenv("DXM1_BACKEND_MODE", "other")
     with pytest.raises(ValueError, match="sim or device"):
-        cls(name)
+        DXM1Device("DXM1")
     missing = tmp_path / "missing"
     with pytest.raises(FileNotFoundError, match="missing NPU"):
         check_device(missing)
-    monkeypatch.setattr(cls.allocator_type, "node", missing)
-    monkeypatch.setenv(name + "_BACKEND_MODE", "device")
+    monkeypatch.setattr(DXM1Device.allocator_type, "node", missing)
+    monkeypatch.setenv("DXM1_BACKEND_MODE", "device")
     with pytest.raises(FileNotFoundError, match="missing NPU"):
-        cls(name)
+        DXM1Device("DXM1")
 
 
 def test_memory_guard():
-    assert not fits("DXM1", Plan(1, 2, 0, None, False, 1024**2, 4096, 4096, height=1024, width=1024))
-    assert not fits("ARIES", Plan(1, 2, 0, None, False, 1, 15361, 1))
+    assert not fits(Plan(1, 2, 0, None, False, 1024**2, 4096, 4096, height=1024, width=1024))
 
 
-@pytest.mark.parametrize("dev", ["DXM1"], indirect=True)
-@pytest.mark.skipif("DXM1" not in DEVICES, reason="DXM1 only")
 def test_dx_chain(dev):
     from tinygrad_xylo_npu.chain import freeze_chain
 

@@ -3,7 +3,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
-    <img src="assets/hero-light.svg" alt="tinygrad-xyloNPU: tinygrad layers on Mobilint ARIES and DEEPX DX-M1" width="100%">
+    <img src="assets/hero-light.svg" alt="tinygrad-xyloNPU: tinygrad layers on DEEPX DX-M1" width="100%">
   </picture>
 </p>
 
@@ -15,11 +15,10 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.14%2B-555555" alt="Python 3.14 or newer"></a>
   <a href="https://github.com/tinygrad/tinygrad/releases/tag/v0.15.0"><img src="https://img.shields.io/badge/tinygrad-0.15.0-555555" alt="tinygrad 0.15.0"></a>
   <br>
-  <a href="https://github.com/XylolabsInc/mblt-open-suite"><img src="https://img.shields.io/badge/Mobilint%20ARIES-0969da" alt="Mobilint ARIES"></a>
   <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
 </p>
 
-This package adds two devices to stock tinygrad 0.15.0: `ARIES` for Mobilint ARIES and `DXM1` for DEEPX DX-M1. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with 8-bit weights and any matching bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
+This package adds the `DXM1` device for DEEPX DX-M1 to stock tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with 8-bit weights and any matching bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
 
 ## Quickstart with agents
 
@@ -31,15 +30,16 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 ## Slowstart for humans
 
-These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), the package, and the latest ARIES release binaries in `~/.local/bin`. The simulator runs used `mxcc` 0.9.0 and `aries-rt` 0.12.0.
+These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), and the package. The tool installers put `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4 in `~/.local/bin`.
 
 ```sh
 sudo apt update && sudo apt install -y clang curl git
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/mblt-open-suite/main/scripts/install.sh | bash -s -- --prebuilt
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 
-git clone --branch v0.2.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
+git clone --branch v0.3.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install .
@@ -58,25 +58,9 @@ print((x @ w).numpy().round(2))
 print(stats())
 ```
 
-Run it on the ARIES simulator:
+Run it on the DX-M1 simulator:
 
 ```sh
-DEVICE=ARIES xylo-run model.py
-```
-
-```text
-[[0. 1. 2. 0.]
- [3. 4. 5. 0.]]
-{'compiles': 1, 'linear': 1, 'sim': 1}
-```
-
-The last line says that one linear layer was compiled and ran in the simulator. A `fallback` entry there counts the kernels that ran on the CPU instead. On the second run `compiles` becomes `disk_hits`, because the graph is cached.
-
-For the DX-M1, install its tools too. The installers below fetch `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4. The DX-M1 path uses `dxcc-sim` to check compiled graphs and run the simulator.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 DEVICE=DXM1 xylo-run model.py
 ```
 
@@ -86,14 +70,9 @@ DEVICE=DXM1 xylo-run model.py
 {'compiles': 1, 'linear': 1, 'sim': 1}
 ```
 
-To run on a real ARIES card (MLA100) or DX-M1 you need Linux, the card's driver and `fuser` (package `psmisc`); [Run a model](#run-a-model) has the settings.
+The last line shows that one linear layer compiled and ran in the simulator. The `fallback` counter tracks CPU kernels. On the second run, `disk_hits` counts the cached graph lookup.
 
 ## Run a model
-
-```sh
-DEVICE=ARIES xylo-run model.py
-DEVICE=DXM1 xylo-run model.py
-```
 
 For use inside a Python program, keep construction and realization in the same context. Inspect the counters after realization.
 
@@ -102,7 +81,7 @@ import numpy as np
 from tinygrad import Tensor
 from tinygrad_xylo_npu import stats, use
 
-with use("ARIES"):
+with use("DXM1"):
     x = Tensor(np.arange(21, dtype="f").reshape(3, 7))
     w = Tensor(np.eye(7, 11, dtype="f"))
     print((x @ w).numpy())
@@ -111,7 +90,7 @@ with use("ARIES"):
 
 Stock tinygrad reads `DEV`. The launcher and `use()` select `DEV` and set `NOOPT=1` and `BEAM=0` to preserve index expressions. Direct execution also works with `DEV=DXM1 NOOPT=1 BEAM=0 python model.py`. Unrolled or vectorized kernels may take the CPU path. Realize parameters before inference so the scheduler can separate initialization from projection.
 
-To use a card, set `ARIES_BACKEND_MODE=device` or `DXM1_BACKEND_MODE=device` before opening the device on Linux. Each backend checks its character device and calls `fuser` before dispatch. Missing tools, busy devices and runtime failures raise errors. Set `XYLO_CACHE_DIR` to choose a private directory for compiled graphs containing quantized weights. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`.
+To use a card, install the DX-M1 driver and `fuser` (package `psmisc`) on Linux, then set `DXM1_BACKEND_MODE=device`. The backend checks `/dev/dxrt0` and calls `fuser` before dispatch. Missing tools, a busy device and runtime failures raise errors. Set `XYLO_CACHE_DIR` to choose a private directory for compiled graphs containing quantized weights. The default is `$XDG_CACHE_HOME/tinygrad-xylo` or `~/.cache/tinygrad-xylo`.
 
 ## Freeze a DX-M1 chain
 
@@ -144,9 +123,8 @@ The adapter plans memory offline when the helper is present. In simulator mode w
 
 | Target | Checks | Result |
 | --- | --- | --- |
-| Mobilint ARIES (MLA100, `/dev/aries0`) | 17 pure device-only NPU graphs (`host_ops=0`, `npu_mac_pct=100.0%`) across `MatMul`, `Linear`, `Conv2d`, `MLP`, `Transformer`, and `TinyJit` | `17/17` bit-exact vs `CpuSim` (`cos=1.000000`, `max_abs=0`, `0.079-0.179 ms` NPU time) |
-| DEEPX DX-M1 (`/dev/dxrt0`) | 16 pure device-only NPU graphs (`host_ops=0`) across all six workload families | `16/16` bit-exact vs `dxcc-sim` (`cos=1.000000`, `max_abs=0`) |
-| Host simulators | 48 end-to-end pytest cases against `tinygrad` CPU FP32 | `48/48` passed (min W8 cosine `0.999961` ARIES, `0.999783` DX-M1) |
+| DEEPX DX-M1 (`/dev/dxrt0`) | 16 device-only NPU graphs (`host_ops=0`) across `MatMul`, `Linear`, `Conv2d`, `MLP`, `Transformer`, and `TinyJit` | `16/16` bit-exact vs `dxcc-sim` (`cos=1.000000`, `max_abs=0`) |
+| Host simulator | 25 end-to-end pytest cases against `tinygrad` CPU FP32 | `25/25` passed (min W8 cosine `0.999783`) |
 
 ## License
 
@@ -154,4 +132,4 @@ The adapter plans memory offline when the helper is present. In simulator mode w
 
 ## Trademarks
 
-Independent community projects; not affiliated with, endorsed by, or sponsored by DEEPX Co., Ltd. or Mobilint, Inc. DEEPX, DX-M1, Mobilint, and ARIES are trademarks or registered trademarks of their respective owners.
+Independent community project; not affiliated with, endorsed by, or sponsored by DEEPX Co., Ltd. DEEPX and DX-M1 are trademarks or registered trademarks of DEEPX Co., Ltd.

@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
-# Run the same input vectors through CPU, both simulators and both Linux drivers.
+# Compare CPU, DX-M1 simulator and DX-M1 device results.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 die() { printf '%s\n' "$*" >&2; exit 1; }
 [[ $# -eq 0 || ( $# -eq 1 && $1 == --sim-only ) ]] || die "usage: $0 [--sim-only]"
-nodes=(/dev/aries0 /dev/dxrt0)
 require_idle() {
-  local node rc owners
-  for node in "${nodes[@]}"; do
-    [[ -c "$node" && -r "$node" && -w "$node" ]] || die "missing or inaccessible device $node"
-    if owners=$(fuser "$node" 2>&1); then
-      die "busy device $node $owners"
-    else
-      rc=$?
-    fi
-    [[ $rc == 1 && -z $owners ]] || die "could not check $node ($rc) $owners"
-  done
+  local node=/dev/dxrt0 rc owners
+  [[ -c "$node" && -r "$node" && -w "$node" ]] || die "missing or inaccessible device $node"
+  if owners=$(fuser "$node" 2>&1); then
+    die "busy device $node $owners"
+  else
+    rc=$?
+  fi
+  [[ $rc == 1 && -z $owners ]] || die "could not check $node ($rc) $owners"
 }
 
 if [[ $# -eq 0 ]]; then
@@ -31,7 +28,7 @@ if [[ $# -eq 0 ]]; then
   require_idle
 fi
 
-for tool in uv clang mxcc aries-rt dxcc dxcc-sim dx_open_rt; do
+for tool in uv clang dxcc dxcc-sim dx_open_rt; do
   command -v "$tool" >/dev/null || die "missing $tool on PATH"
 done
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/xylo-ab.XXXXXXXX")
@@ -48,7 +45,7 @@ uv pip install --python "$scratch/venv/bin/python" "$scratch/package[test]"
 export VIRTUAL_ENV="$scratch/venv" PATH="$scratch/venv/bin:$PATH"
 cd "$scratch"
 run_suite() {
-  ARIES_BACKEND_MODE=$1 DXM1_BACKEND_MODE=$1 python -m pytest -p no:cacheprovider -q -s --tb=short package/tests
+  DXM1_BACKEND_MODE=$1 python -m pytest -p no:cacheprovider -q -s --tb=short package/tests
 }
 run_suite sim
 if [[ $# -eq 0 ]]; then

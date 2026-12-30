@@ -5,7 +5,7 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 bash -n "$root/verify-silicon.sh"
 missing=()
-for tool in uv clang mxcc aries-rt dxcc dxcc-sim dx_open_rt; do
+for tool in uv clang dxcc dxcc-sim dx_open_rt; do
   command -v "$tool" >/dev/null || missing+=("$tool")
 done
 if (( ${#missing[@]} )); then

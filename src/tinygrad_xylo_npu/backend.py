@@ -20,12 +20,8 @@ from tinygrad.renderer.cstyle import ClangRenderer
 from tinygrad.runtime.ops_cpu import CPUProgram
 from tinygrad.runtime.support.compiler_cpu import ClangCompiler
 
-from .artifacts import Artifacts, compile_aries, compile_dx, dx_shape, fits, lanes, run, tool
+from .artifacts import Artifacts, compile_dx, dx_shape, fits, lanes, run, tool
 from .match import Plan, match
-
-
-class ARIESAllocator(HostAllocator):
-    node = Path("/dev/aries0")
 
 
 class DXM1Allocator(HostAllocator):
@@ -58,12 +54,6 @@ class NPUCompiler(ClangCompiler):
         return dev.artifacts.bind(self, plan, weights, bias, bound)
 
 
-class ARIESCompiler(NPUCompiler):
-    executable = "mxcc"
-    filename = "model.mxqpack"
-    emit = staticmethod(compile_aries)
-
-
 class DXM1Compiler(NPUCompiler):
     executable = "dxcc"
     filename = "model.dxnn"
@@ -79,13 +69,9 @@ class NPURenderer(ClangRenderer):
 
     def render(self, uops):
         plan = match(uops)
-        if plan and not fits(self.target.device, plan):
+        if plan and not fits(plan):
             plan = None
         return json.dumps(asdict(plan) if plan else None) + "\n" + super().render(uops)
-
-
-class ARIESRenderer(NPURenderer):
-    compiler_type = ARIESCompiler
 
 
 class DXM1Renderer(NPURenderer):
@@ -122,50 +108,6 @@ class NPUProgram(CPUProgram):
                 return time.perf_counter() - start if wait else None
         self.dev.counts["fallback"] += 1
         return super().__call__(*args, global_size=global_size, local_size=local_size, wait=wait, timeout=timeout)
-
-
-class ARIESProgram(NPUProgram):
-    def execute(self, p, x, w, b):
-        artifact = self.dev.compiler.bind(self.dev, p, w, b, None)
-        with tempfile.TemporaryDirectory() as tmp:
-            inp, out = Path(tmp) / "x.npy", Path(tmp) / "y.npy"
-            np.save(inp, x.reshape((1, p.k, p.height, p.width) if p.height else (p.m, p.k)))
-            node = self.dev.allocator.node
-            flags = ["--cpu-sim"]
-            if self.dev.mode == "device":
-                check_device(node)
-                flags = ["--device", node]
-            info = json.loads(
-                run(
-                    "aries-rt",
-                    "pack-onnx",
-                    artifact,
-                    "--inputs",
-                    inp,
-                    "--out-npy",
-                    out,
-                    "--warmup",
-                    "0",
-                    "--iters",
-                    "1",
-                    "--json",
-                    *flags,
-                )
-            )
-            if (
-                info["backend"] != ("cpu-sim" if self.dev.mode == "sim" else "device")
-                or info["npu_subgraphs"] != 1
-            ):
-                raise RuntimeError("unexpected ARIES execution plan")
-            y = np.load(out, allow_pickle=False)
-            expected = (
-                (1, p.n, p.height + 2 * p.pad - p.kernel + 1, p.width + 2 * p.pad - p.kernel + 1)
-                if p.height
-                else (p.m, p.n)
-            )
-            if y.shape != expected:
-                raise RuntimeError(f"ARIES output shape {y.shape} != {expected}")
-            return y
 
 
 def dx_bound(x):
@@ -218,11 +160,6 @@ class NPUDevice(Compiled):
     def synchronize(self, timeout=None):
         # CLI execution and the CPU fallback both complete before returning.
         pass
-
-
-class ARIESDevice(NPUDevice):
-    renderers = [ARIESRenderer]
-    allocator_type, program_type = ARIESAllocator, ARIESProgram
 
 
 class DXM1Device(NPUDevice):

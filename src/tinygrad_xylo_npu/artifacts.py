@@ -48,11 +48,8 @@ def lanes(n):
     return (n + 63) // 64 * 64
 
 
-def fits(device, p: Plan):
+def fits(p: Plan):
     """Bound a single graph including padded weights, arena and host I/O."""
-    if device == "ARIES":
-        # Limits of mblt-open-compiler: reduction length and outputs of one chunk.
-        return p.k * p.kernel**2 <= 15360 and p.n <= 8192
     c, n = lanes(p.k), lanes(p.n)
     pixels = p.height * p.width or p.m
     arena = 16 * pixels * (c + n) + 4 * c * n * p.kernel**2 + (64 << 20)
@@ -66,14 +63,9 @@ def onnx_bytes(x_shape, w, bias, pad, relu):
         return h.make_tensor_value_info(name, TensorProto.FLOAT, shape)
 
     out = "pre" if relu else "y"
-    if w.ndim == 2:
-        op, attrs = "Gemm", {"transB": 1}
-        y_shape = (x_shape[0], len(w))
-    else:
-        op = "Conv"
-        attrs = {"kernel_shape": list(w.shape[-2:]), "pads": [pad] * 4, "strides": [1, 1]}
-        y_shape = (1, len(w), *(a + 2 * pad - w.shape[-1] + 1 for a in x_shape[-2:]))
-    nodes = [h.make_node(op, ["x", "w", "b"], [out], name="projection", **attrs)]
+    attrs = {"kernel_shape": list(w.shape[-2:]), "pads": [pad] * 4, "strides": [1, 1]}
+    y_shape = (1, len(w), *(a + 2 * pad - w.shape[-1] + 1 for a in x_shape[-2:]))
+    nodes = [h.make_node("Conv", ["x", "w", "b"], [out], name="projection", **attrs)]
     if relu:
         nodes.append(h.make_node("Relu", [out], ["y"], name="activation"))
     graph = h.make_graph(
@@ -86,39 +78,6 @@ def onnx_bytes(x_shape, w, bias, pad, relu):
     )
     model = h.make_model(graph, opset_imports=[h.make_opsetid("", 13)], ir_version=8)
     return model.SerializeToString(deterministic=True)
-
-
-def compile_aries(directory, p, w, b, _bound):
-    model = directory / "model.onnx"
-    shape = (1, p.k, p.height, p.width) if p.height else (p.m, p.k)
-    model.write_bytes(onnx_bytes(shape, w, b, p.pad, p.relu))
-    pack = directory / "model.mxqpack"
-    summary = directory / "summary.json"
-    run(
-        "mxcc",
-        "compile-onnx-pack",
-        model,
-        "-o",
-        pack,
-        "--bits",
-        "8",
-        "--weights",
-        "mse",
-        "--mode",
-        "single",
-        "--calib-samples",
-        str(max(1, math.ceil(32 / p.m))),
-        "--out-headroom",
-        "1.8",
-        "--json-out",
-        summary,
-    )
-    info = json.loads(summary.read_text())
-    if info["npu_subgraphs"] != 1 or info["bits"] != 8 or info["npu_macs"] != p.m * p.n * p.k * p.kernel**2:
-        raise RuntimeError("mxcc did not lower the full W8 projection")
-    run("mxcc", "inspect-bundle", pack, "--verify")
-    run("mxcc", "validate", pack)
-    return pack
 
 
 def dx_shape(p):
