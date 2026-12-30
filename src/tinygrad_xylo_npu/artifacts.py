@@ -51,7 +51,8 @@ def lanes(n):
 def fits(device, p: Plan):
     """Bound a single graph including padded weights, arena and host I/O."""
     if device == "ARIES":
-        return p.k * p.kernel**2 <= 15360 and p.n <= 8192 and p.m <= 16384
+        # Limits of mblt-open-compiler: reduction length and outputs of one chunk.
+        return p.k * p.kernel**2 <= 15360 and p.n <= 8192
     c, n = lanes(p.k), lanes(p.n)
     pixels = p.height * p.width or p.m
     arena = 16 * pixels * (c + n) + 4 * c * n * p.kernel**2 + (64 << 20)
