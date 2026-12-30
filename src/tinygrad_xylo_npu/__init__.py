@@ -9,8 +9,8 @@ from tinygrad import Context, Device
 def use(device=None):
     """Preserve scalar index expressions while tinygrad lowers the requested graph."""
     name = (device or os.getenv("DEVICE") or Device.DEFAULT).upper()
-    if name not in ("DXM1", "CPU"):
-        raise ValueError("expected DEVICE=DXM1 or CPU")
+    if name not in ("DXM1", "TENSIX", "CPU"):
+        raise ValueError("expected DEVICE=DXM1, TENSIX or CPU")
     return Context(DEV=name, NOOPT=1, BEAM=0)
 
 

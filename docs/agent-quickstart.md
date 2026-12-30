@@ -8,6 +8,8 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 Start it in an empty folder.
 
+For Tenstorrent Blackhole, follow the [Tensix setup](tensix.md).
+
 ## For the agent
 
 - Ask the user before you use sudo, install or load a driver, or open a card.
@@ -30,22 +32,22 @@ The default mode uses the host simulator. The full device check needs an idle DX
 
 ## Steps
 
-Last run on Linux x86_64 with Python 3.15.3, clang 18.1.3 and uv 0.14.0.
+The DX-M1 tools below run on Linux x86-64.
 
 ```sh
 uname -sm                # Linux x86_64 for the release tools
 git --version            # any git
-uv --version             # uv 0.14.0 in the last run
+uv --version
 uv python find 3.15      # uv venv can download CPython 3.15 if it is missing
 clang --version          # tinygrad 0.15.0 compiles CPU kernels with clang
 command -v curl tar sha256sum  # download, unpack and verify the tool releases
 ls -l /dev/dxrt0         # needs the device: a character device (crw-...)
 ```
 
-Install from the `v0.3.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The installers below select `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4.
+Install from the `v0.4.0` tag. `pyproject.toml` pins `tinygrad==0.15.0`. The installers below select `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4.
 
 ```sh
-git clone --branch v0.3.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
+git clone --branch v0.4.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git && cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install '.[test]'
 
@@ -77,7 +79,6 @@ The host simulator suite uses `dxcc-sim` for graph checks and execution.
 ```sh
 set -o pipefail
 DEV=CPU python -m pytest -q -s tests | tail -1
-# 25 passed in 19.68s
 tests/verify-silicon-sim.sh | tail -1    # the same suite from a fresh Python 3.15 venv in a scratch directory
 # PASS: verify-silicon.sh --sim-only
 ```

@@ -18,7 +18,7 @@
   <a href="https://github.com/XylolabsInc/dx-open-suite"><img src="https://img.shields.io/badge/DEEPX%20DX--M1-0969da" alt="DEEPX DX-M1"></a>
 </p>
 
-This package adds the `DXM1` device for DEEPX DX-M1 to stock tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with 8-bit weights and any matching bias and ReLU. The CPU runs the rest of the model. You don't need a card to try it, because the graphs run in a simulator by default.
+This package adds `DXM1` for DEEPX DX-M1 and `TENSIX` for one Tenstorrent Blackhole chip to tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with any matching bias and ReLU. The CPU runs the rest of the model. DX-M1 uses 8-bit weights. Both devices default to their simulators.
 
 ## Quickstart with agents
 
@@ -30,6 +30,8 @@ Set up https://github.com/XylolabsInc/tinygrad-xyloNPU by following its docs/age
 
 ## Slowstart for humans
 
+### Run on DX-M1
+
 These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https://docs.astral.sh/uv/), and the package. The tool installers put `dxcc` and `dxcc-sim` 0.5.1 and `dx_open_rt` 0.7.4 in `~/.local/bin`.
 
 ```sh
@@ -39,13 +41,15 @@ export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
 curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 
-git clone --branch v0.3.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
+git clone --branch v0.4.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
 uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install .
 ```
 
-Save this as `model.py`:
+#### Example model
+
+Save this as `model.py`.
 
 ```python
 import numpy as np
@@ -58,7 +62,7 @@ print((x @ w).numpy().round(2))
 print(stats())
 ```
 
-Run it on the DX-M1 simulator:
+Run it on the DX-M1 simulator.
 
 ```sh
 DEVICE=DXM1 xylo-run model.py
@@ -71,6 +75,14 @@ DEVICE=DXM1 xylo-run model.py
 ```
 
 The last line shows that one linear layer compiled and ran in the simulator. The `fallback` counter tracks CPU kernels. On the second run, `disk_hits` counts the cached graph lookup.
+
+### Run on Tensix
+
+Follow the [Tensix setup](docs/tensix.md), then run the [example model](#example-model) on Blackhole ttsim.
+
+```sh
+DEVICE=TENSIX xylo-run model.py
+```
 
 ## Run a model
 
@@ -133,3 +145,5 @@ The adapter plans memory offline when the helper is present. In simulator mode w
 ## Trademarks
 
 Independent community project; not affiliated with, endorsed by, or sponsored by DEEPX Co., Ltd. DEEPX and DX-M1 are trademarks or registered trademarks of DEEPX Co., Ltd.
+
+Independent community project; not affiliated with, endorsed by, or sponsored by Tenstorrent Inc. Tenstorrent, Tensix, Blackhole, and Wormhole are trademarks or registered trademarks of Tenstorrent Inc.

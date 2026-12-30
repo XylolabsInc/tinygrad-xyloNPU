@@ -11,7 +11,7 @@ from . import use
 
 def main():
     if len(sys.argv) < 2:
-        raise SystemExit("usage: DEVICE=DXM1|CPU xylo-run script.py [args...]")
+        raise SystemExit("usage: DEVICE=DXM1|TENSIX|CPU xylo-run script.py [args...]")
     sys.argv.pop(0)
     script = Path(sys.argv[0]).resolve()
     sys.path.insert(0, str(script.parent))
