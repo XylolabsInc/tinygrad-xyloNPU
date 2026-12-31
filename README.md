@@ -20,6 +20,8 @@
 
 This package adds `DXM1` for DEEPX DX-M1, `TENSIX` for one Tenstorrent Blackhole chip and `QCS6490` for the QCS6490 DragonWing to tinygrad 0.15.0. A supported matmul, Linear or Conv2d (1x1 or 3x3 kernel, stride 1, one image) becomes one NPU graph with any matching bias and ReLU. The CPU runs the rest of the model. DX-M1 and QCS6490 use 8-bit weights. DX-M1 and Tensix default to their simulators; for QCS6490, see the [setup and example](docs/qcs6490.md).
 
+Does not support Mobilint NPUs.
+
 ## Quickstart with agents
 
 Give your coding agent this prompt:
