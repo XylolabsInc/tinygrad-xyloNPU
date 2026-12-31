@@ -131,7 +131,7 @@ with use("DXM1"):
     print(chain.device_bytes, chain(x).numpy())
 ```
 
-Device mode needs the `xylo-dx-chain` helper. For offline memory planning in simulator mode, you can install it too. The helper comes from this repository's `native/build.sh` and links against a [dx-open-runtime](https://github.com/XylolabsInc/xylo-npu-runtime) checkout. This optional step needs Rust 1.100 or newer.
+Device mode needs the `xylo-dx-chain` helper. For offline memory planning in simulator mode, you can install it too. The helper comes from this repository's `native/build.sh` and links against a [xylo-npu-runtime](https://github.com/XylolabsInc/xylo-npu-runtime) checkout. This optional step needs Rust 1.100 or newer.
 
 ```sh
 git clone --branch v0.7.4 --depth 1 https://github.com/XylolabsInc/xylo-npu-runtime.git ../dx-open-runtime
