@@ -40,8 +40,8 @@ These steps are for Ubuntu or Debian on x86-64. They install clang, [uv](https:/
 sudo apt update && sudo apt install -y clang curl git
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/xylo-npu-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/xylo-npu-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 
 git clone --branch v0.5.0 --depth 1 https://github.com/XylolabsInc/tinygrad-xyloNPU.git
 cd tinygrad-xyloNPU
@@ -131,10 +131,10 @@ with use("DXM1"):
     print(chain.device_bytes, chain(x).numpy())
 ```
 
-Device mode needs the `xylo-dx-chain` helper. For offline memory planning in simulator mode, you can install it too. The helper comes from this repository's `native/build.sh` and links against a [dx-open-runtime](https://github.com/XylolabsInc/dx-open-runtime) checkout. This optional step needs Rust 1.100 or newer.
+Device mode needs the `xylo-dx-chain` helper. For offline memory planning in simulator mode, you can install it too. The helper comes from this repository's `native/build.sh` and links against a [dx-open-runtime](https://github.com/XylolabsInc/xylo-npu-runtime) checkout. This optional step needs Rust 1.100 or newer.
 
 ```sh
-git clone --branch v0.7.4 --depth 1 https://github.com/XylolabsInc/dx-open-runtime.git ../dx-open-runtime
+git clone --branch v0.7.4 --depth 1 https://github.com/XylolabsInc/xylo-npu-runtime.git ../dx-open-runtime
 cargo fetch --locked --manifest-path ../dx-open-runtime/runtime/Cargo.toml
 bash native/build.sh ../dx-open-runtime ~/.local/bin
 ```

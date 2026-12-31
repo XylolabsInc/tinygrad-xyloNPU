@@ -52,8 +52,8 @@ uv venv --python 3.15 venv && . venv/bin/activate
 uv pip install '.[test]'
 
 export PATH="$HOME/.local/bin:$PATH"
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
-curl -fsSL https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/xylo-npu-compiler/v0.5.1/scripts/install.sh | bash -s -- --prebuilt --version v0.5.1
+curl -fsSL https://raw.githubusercontent.com/XylolabsInc/xylo-npu-runtime/v0.7.4/scripts/install.sh | bash -s -- --prebuilt --version v0.7.4
 ```
 
 Run a matmul on the DX-M1 simulator.
